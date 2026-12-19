@@ -22,11 +22,14 @@
 ## Day 2 — 2026-12-19
 **Hours worked:** 3
 **Shipped today:**
-- Made 2 Git commits:
+- Made 3 Git commits:
   1. `chore: scaffold Next.js app with types, schemas and CI`
      - Set up the Next.js application structure.
      - Added shared types, schemas, and CI configuration.
-  2. `feat(engine): add deterministic cost optimizer and model tiers`
+  2. `feat: add model pricing data with sources`
+     - Added verified pricing data for 19 models with documented sources.
+     - Updated `PRICING_SOURCES.md` and `README.md`.
+  3. `feat(engine): add deterministic cost optimizer and model tiers`
      - Implemented a marginal optimization pipeline: downgrade → routing → caching → batch → committed.
      - Added savings calculations designed to sum to the total without double-counting.
      - Added sourced tier placements for 19 models across 6 task types.
