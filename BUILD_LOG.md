@@ -47,4 +47,11 @@
 
 ## Assumptions
 <!-- No questions allowed during the week: write each assumption you made here. -->
-- 
+- Lever order is downgrade → routing → caching → batch → committed, and each step is costed on the post-previous-step workload so savings are marginal and sum to total.
+- Routing sends 70% of a line to the cheapest model one tier more permissive than its quality gate and keeps 30% on the current model; the cheaper blended cost wins.
+- Cache writes are assumed to be 10% of cacheable tokens (90% reads); providers without cache pricing fall back to standard input pricing.
+- Committed-use discount is a flat 20% and applies only when post-lever monthly spend is at least $100, allocated proportionally across lines.
+- Quality gates map as `frontier` → tier ≤ 1, `good_enough` → tier ≤ 2, `cheapest` → tier ≤ 4; tier bands follow Artificial Analysis Intelligence Index with documented task-specific overrides.
+- Model prices and tier placements were checked on 2026-12-19 (see `PRICING_SOURCES.md` and `MODEL_TIERS.md`).
+- Meterline CTA is shown when modelled savings are at least $1,000/month.
+- Long-context surcharges, priority/regional uplifts, DeepSeek off-peak pricing, and cache storage fees are excluded because they are not uniformly published.

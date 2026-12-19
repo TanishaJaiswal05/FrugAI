@@ -59,8 +59,11 @@ Qwen3.5 9B (together-qwen3-5-9b): input $0.17 / output $0.25 — https://www.tog
 Cached input: Kimi K3.1 Pro $0.20, Nemotron 3.5 Super VL $0.02. No cached price is listed for Qwen3.5 9B — https://www.together.ai/pricing — checked 2026-12-19
 Batch: Together offers discounted batch rates on "select models" but states no percentage, so none is modelled — https://www.together.ai/batch-inference — checked 2026-12-19
 Assumptions (not provider prices)
-Meterline committed capacity: flat 20% off list price (assignment-defined).
-Routing split: <state your assumed split and why>.
+Meterline committed capacity: flat 20% off the bill remaining after downgrade, routing, caching and batch. It is only modelled when that remaining bill is at least $100/month; below that the committed lever reports $0, because a committed contract would not realistically be offered.
+Routing split: 70% of a line's requests go to the cheapest model within one quality tier of the stated requirement, and 30% stay on the current model for ambiguous or high-risk requests. 70/30 is a conservative default: routing is only used when its blended cost is lower than both keeping the current model and a full downgrade.
+Cache write share: where a provider bills cache writes separately, 10% of cacheable tokens are billed as writes and 90% as reads (roughly one write per ten requests). The workload schema has no hit-rate field, so this is a stated assumption rather than a measured value.
+Quality tiers: see MODEL_TIERS.md. Tier bands, per-task placements and judgment calls are documented there with sources.
+Meterline CTA: shown once modelled monthly savings reach $1,000.
 Simplifications (known gaps, stated honestly)
 Long-context surcharges are not modelled (OpenAI above 272K input tokens, Google above 200K, Haiku 5.5 above 100K). Workloads are assumed to stay under these thresholds.
 Priority/fast tiers, regional or data-residency uplifts (typically +10%), and promotional credits are not modelled; list prices are used.

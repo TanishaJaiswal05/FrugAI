@@ -1,3 +1,5 @@
+import type { QualityRequirement, QualityTier } from "../types";
+
 /**
  * Order in which levers are applied. Each lever works on the cost left over
  * by the previous one, so savings can never be double-counted.
@@ -22,6 +24,40 @@ export type Lever = (typeof LEVER_ORDER)[number];
 
 /** Meterline's committed-capacity discount, a stated assumption. */
 export const COMMITTED_DISCOUNT = 0.2;
+
+/**
+ * Committed capacity is a contract, so we only assume one is available once
+ * the remaining monthly bill is at least this large. Below it the committed
+ * lever reports $0 rather than inventing a discount nobody would be offered.
+ */
+export const COMMITTED_MIN_MONTHLY_USD = 100;
+
+/**
+ * Routing split: 70% of a line's requests go to the cheapest model within one
+ * quality tier of the stated requirement; 30% stay on the current model for
+ * ambiguous or high-risk requests. Stated in PRICING_SOURCES.md "Assumptions".
+ */
+export const ROUTING_ROUTED_SHARE = 0.7;
+
+/**
+ * Cache write share: of the cacheable (repeated-prefix) tokens, 10% are
+ * billed as cache writes and 90% as cache reads (roughly one write per ten
+ * requests). Stated in PRICING_SOURCES.md "Assumptions".
+ */
+export const CACHE_WRITE_SHARE = 0.1;
+
+/** Show the Meterline CTA once modelled savings reach this many USD/month. */
+export const METERLINE_CTA_SAVINGS_USD = 1000;
+
+/**
+ * Highest quality tier (numerically) allowed for each quality requirement.
+ * Tier 1 = frontier, 2 = strong, 3 = capable, 4 = basic.
+ */
+export const QUALITY_MAX_TIER: Record<QualityRequirement, QualityTier> = {
+  frontier: 1,
+  good_enough: 2,
+  cheapest: 4,
+};
 
 export interface LeverStep {
   lever: Lever;
