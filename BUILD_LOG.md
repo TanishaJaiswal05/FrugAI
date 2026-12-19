@@ -3,19 +3,46 @@
 <!-- One entry per day, all 6 days. Day off? Write it anyway with Hours worked: 0 and a one-line reason.
      Write each entry the same evening. Keep this exact format. -->
 
-## Day 1 — YYYY-MM-DD
-**Hours worked:** X
-**Shipped today:** ...
-**Learned:** ...
-**Stuck on:** ...
-**Tomorrow:** ...
+## Day 1 — 2026-12-18
+**Hours worked:** 2
+**Shipped today:**
+- Brainstormed and explored the problem statement for the LLM Cost Optimizer.
+- Defined the initial product direction, core features, and potential optimization strategies.
+- Discussed the technical approach and project architecture.
+**Learned:**
+- Understood the key factors contributing to LLM API costs, including input/output tokens, model selection, caching, and batch processing.
+- Explored opportunities for reducing LLM inference costs through intelligent optimization.
+**Stuck on:**
+- Finalizing the optimization strategy and identifying reliable, official model pricing sources.
+**Tomorrow:**
+- Set up the Next.js project structure.
+- Define types and schemas.
+- Start implementing the deterministic cost optimization engine.
 
-## Day 2 — YYYY-MM-DD
-**Hours worked:** X
-**Shipped today:** ...
-**Learned:** ...
-**Stuck on:** ...
-**Tomorrow:** ...
+## Day 2 — 2026-12-19
+**Hours worked:** 3
+**Shipped today:**
+- Made 2 Git commits:
+  1. `chore: scaffold Next.js app with types, schemas and CI`
+     - Set up the Next.js application structure.
+     - Added shared types, schemas, and CI configuration.
+  2. `feat(engine): add deterministic cost optimizer and model tiers`
+     - Implemented a marginal optimization pipeline: downgrade → routing → caching → batch → committed.
+     - Added savings calculations designed to sum to the total without double-counting.
+     - Added sourced tier placements for 19 models across 6 task types.
+     - Implemented tests for optimization ordering, double-counting prevention, cache/batch calculations, and model-tier data integrity.
+     - Documented pricing assumptions, model-tier judgments, and test coverage.
+**Learned:**
+- How to structure a deterministic optimization engine.
+- How to calculate marginal savings across multiple optimization strategies without double-counting.
+- The importance of model-tier classification and source-backed pricing assumptions.
+- How automated tests help maintain the integrity of pricing and optimization logic.
+**Stuck on:**
+- Verifying model pricing, API model IDs, and provider-specific caching and batch rates against official documentation.
+**Tomorrow:**
+- Complete official pricing verification for supported providers.
+- Validate model-tier placements and pricing assumptions.
+- Refine the optimizer using verified pricing data.
 
 ## Day 3 — YYYY-MM-DD
 **Hours worked:** X
