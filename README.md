@@ -1,4 +1,4 @@
-# FrugAI (working title)
+# FrugAI 
 
 <!-- 2-3 sentences: what you built and who it's for. -->
 A free web app that turns a description of your LLM workload into a sourced cost breakdown: cheaper models, caching, batch and routing savings. Built for engineers and founders whose API bill keeps growing.

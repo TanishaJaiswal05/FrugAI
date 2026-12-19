@@ -1,24 +1,69 @@
-# Pricing Sources
+Pricing Sources
 
-Every price in `src/lib/pricing/models.ts` must be listed here with the official URL and the date checked. Official pricing pages only.
+Every price in src/lib/pricing/models.ts is listed here with the official URL and the date it was checked. All prices are USD per 1M tokens, standard synchronous tier, global endpoint, standard-length context, unless noted. All checked 2026-12-19 against the official pages below.
 
-## OpenAI
-- <model>: input $X / output $Y per 1M tokens — <pricing URL> — checked YYYY-MM-DD
-- Prompt caching: read $Y per 1M tokens — <URL> — checked YYYY-MM-DD
-- Batch: X% off — <URL> — checked YYYY-MM-DD
+OpenAI
 
-## Anthropic
-- <model>: input $X / output $Y per 1M tokens — <pricing URL> — checked YYYY-MM-DD
-- Prompt caching: write $X / read $Y per 1M tokens — <URL> — checked YYYY-MM-DD
+Source: https://developers.openai.com/api/docs/pricing (rates shown are "Short" context, up to 272K input tokens; above that, "Long" rates apply to the whole request)
 
-## Google (Gemini)
+GPT-6.3 Astra (gpt-6.3-astra): input $8.00 / output $40.00 — https://developers.openai.com/api/docs/pricing — checked 2026-12-19
+GPT-6.2 Sol (gpt-6.2-sol): input $2.00 / output $10.00 — https://developers.openai.com/api/docs/pricing — checked 2026-12-19
+GPT-6 Luna (gpt-6-luna): input $0.10 / output $0.50 — https://developers.openai.com/api/docs/pricing — checked 2026-12-19
+Prompt caching, cached input (read): Astra $0.40, Sol $0.10, Luna $0.01 — https://developers.openai.com/api/docs/pricing — checked 2026-12-19
+Prompt caching, 30-minute write: Astra $10.00, Sol $2.50, Luna $0.125 (12-hour write is 2x that) — https://developers.openai.com/api/docs/pricing — checked 2026-12-19
+Batch: 50% off. Astra $4.00 / $20.00, Sol $1.00 / $5.00, Luna $0.05 / $0.25 — https://developers.openai.com/api/docs/pricing — checked 2026-12-19
+Anthropic
 
-## Mistral
+Source: https://platform.claude.com/docs/en/about-claude/pricing
 
-## DeepSeek
+Claude Fable 5.2 (claude-fable-5-2): input $8 / output $40 — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-19
+Claude Opus 5.5 (claude-opus-5-5): input $4 / output $20 — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-19
+Claude Sonnet 5.5 (claude-sonnet-5-5): input $2 / output $10 — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-19
+Claude Haiku 5.5 (claude-haiku-5-5): input $0.10 / output $0.50 for prompts up to 100K tokens (over 100K: $0.50 / $2.50) — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-19
+Prompt caching: 5-minute write $10 / $5 / $2.50 / $0.125 (Fable 5.2 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5), read $0.20 / $0.20 / $0.10 / $0.01 per 1M tokens (1-hour write is higher) — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-19
+Batch: 50% off. Fable 5.2 $4 / $20, Opus 5.5 $2 / $10, Sonnet 5.5 $1 / $5, Haiku 5.5 $0.05 / $0.25 (up to 100K) — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-19. The page states batch and caching discounts can be combined.
+Google (Gemini)
 
-## Open-weight (hosted: Groq / Together / ...)
+Source: https://cloud.google.com/model-garden/pricing (Cloud Model Garden, global endpoint, up to 200K input tokens). This is the Google Cloud price list, not the Gemini Developer API (ai.google.dev) page; the two were not compared.
 
-## Assumptions (not provider prices)
-- Meterline committed capacity: flat 20% off list price (assignment-defined).
-- Routing split: <state your assumed split and why>.
+Gemini 4 Argon (gemini-4-argon): input $4.00 / output $20.00 (standard list price from 2026-12-01; a 50% promo ended 2026-11-30) — https://cloud.google.com/model-garden/pricing — checked 2026-12-19
+Gemini 3.1 Pro Preview (gemini-3.1-pro-preview): input $2.00 / output $12.00 — https://cloud.google.com/model-garden/pricing — checked 2026-12-19
+Gemini 3.8 Flash (gemini-3.8-flash): input $1.50 / output $7.50 (list price from 2027-01-01; through 2026-12-31 an introductory 50% credit makes it $0.75 / $3.75) — https://cloud.google.com/model-garden/pricing — checked 2026-12-19
+Gemini 3.1 Flash-Lite (gemini-3.1-flash-lite): input $0.25 (text/image/video) / output $1.50 — https://cloud.google.com/model-garden/pricing — checked 2026-12-19
+Context caching, cached input (read): Argon $0.20, 3.1 Pro $0.20, 3.8 Flash $0.15, 3.1 Flash-Lite $0.025 — https://cloud.google.com/model-garden/pricing — checked 2026-12-19. No separate write fee modelled; explicit caching also bills storage per token-hour.
+Batch/Flex: 50% off. Argon $2.00 / $10.00, 3.1 Pro $1.00 / $6.00, 3.8 Flash $0.75 / $3.75, 3.1 Flash-Lite $0.125 / $0.75 — https://cloud.google.com/model-garden/pricing — checked 2026-12-19
+Mistral
+
+Source: https://docs.mistral.ai/inference/pricing (global endpoint; regional inference adds 10%)
+
+Mistral Large 4 (mistral-large-4): input $0.70 / output $2.10 — https://docs.mistral.ai/inference/pricing — checked 2026-12-19
+Mistral Small 4 (mistral-small-4): input $0.15 / output $0.60 — https://docs.mistral.ai/inference/pricing — checked 2026-12-19
+Ministral 3 (3B) (ministral-3-3b): input $0.10 / output $0.10 — https://docs.mistral.ai/inference/pricing — checked 2026-12-19
+Prompt caching: cached input $0.07 for Large 4. No cached-input price is listed for Small 4 or Ministral 3 3B, so none is modelled — https://docs.mistral.ai/inference/pricing — checked 2026-12-19
+Batch: 50% discount — https://docs.mistral.ai/inference/batch-processing — checked 2026-12-19
+DeepSeek
+
+Source: https://api-docs.deepseek.com/quick_start/pricing/ (peak rates; off-peak is half)
+
+DeepSeek V4 Pro 0813 (deepseek-v4-pro): input (cache miss) $1.32 / output $3.96 — https://api-docs.deepseek.com/quick_start/pricing/ — checked 2026-12-19
+DeepSeek V4.1 Flash 1214 (deepseek-flash): input (cache miss) $0.30 / output $1.20 — https://api-docs.deepseek.com/quick_start/pricing/ — checked 2026-12-19
+Context caching, cache hit: V4 Pro $0.044, V4.1 Flash $0.006 per 1M tokens. No separate cache-write fee — https://api-docs.deepseek.com/quick_start/pricing/ — checked 2026-12-19
+Batch: no batch API discount is listed on the pricing page. The off-peak half price is time-based and not modelled — https://api-docs.deepseek.com/quick_start/pricing/ — checked 2026-12-19
+Open-weight (hosted: Together AI serverless)
+
+Source: https://www.together.ai/pricing
+
+Kimi K3.1 Pro (together-kimi-k3-1-pro): input $2.00 / output $10.00 — https://www.together.ai/pricing — checked 2026-12-19
+NVIDIA Nemotron 3.5 Super VL (together-nemotron-3-5-super-vl): input $0.15 / output $0.50 — https://www.together.ai/pricing — checked 2026-12-19
+Qwen3.5 9B (together-qwen3-5-9b): input $0.17 / output $0.25 — https://www.together.ai/pricing — checked 2026-12-19
+Cached input: Kimi K3.1 Pro $0.20, Nemotron 3.5 Super VL $0.02. No cached price is listed for Qwen3.5 9B — https://www.together.ai/pricing — checked 2026-12-19
+Batch: Together offers discounted batch rates on "select models" but states no percentage, so none is modelled — https://www.together.ai/batch-inference — checked 2026-12-19
+Assumptions (not provider prices)
+Meterline committed capacity: flat 20% off list price (assignment-defined).
+Routing split: <state your assumed split and why>.
+Simplifications (known gaps, stated honestly)
+Long-context surcharges are not modelled (OpenAI above 272K input tokens, Google above 200K, Haiku 5.5 above 100K). Workloads are assumed to stay under these thresholds.
+Priority/fast tiers, regional or data-residency uplifts (typically +10%), and promotional credits are not modelled; list prices are used.
+DeepSeek peak rates are used; off-peak (weekends and most nights UTC) is 50% cheaper.
+Cache-write fees are modelled only where a provider bills them separately (OpenAI, Anthropic). Cache storage fees (Google explicit caching) are not modelled.
+Models seen on the official pages but not included: OpenAI GPT-6.1 Terra ($1.00 / $5.00), Mistral 5 Flash and Nano (previews announced 2026-12-17), Gemini 3.5 Flash and 3.5 Flash-Lite. Add them if a workload needs them.
