@@ -47,12 +47,22 @@
 - Validate model-tier placements and pricing assumptions.
 - Refine the optimizer using verified pricing data.
 
-## Day 3 — YYYY-MM-DD
-**Hours worked:** X
-**Shipped today:** ...
-**Learned:** ...
-**Stuck on:** ...
-**Tomorrow:** ...
+## Day 3 — 2026-12-20
+**Hours worked:** 4
+**Shipped today:**
+- Audited the Day 1–2 cost engine and docs; fixed low-volume cache-write accounting that created fake savings and skipped sub-cent lever recommendations. Lint, type-check, 53 tests and production build pass.
+- Added the workload estimator flow: a validated 1–10 line form with provider/model filtering, accessible inline errors, localStorage persistence and four one-click examples.
+- Added the deterministic results page with current/optimized bills, annual savings, a five-lever marginal chart, per-line reasons and top-three model options, honest savings notices, Meterline CTA placeholder, price-drop signup placeholder and stated assumptions.
+- Updated pricing/test documentation and verified the mobile UI with Lighthouse (Performance 87–88, Accessibility 100, Best Practices 100, SEO 100) and 34 headless browser checks.
+**Learned:**
+- Volume-aware cache write assumptions and a $0.01 minimum saving floor keep micro-workload estimates honest.
+- Hydration-safe localStorage needs a clear split between server-rendered defaults and the post-hydration saved draft.
+- Small UX details such as focus management, inline error wiring and chart text alternatives matter as much as the pricing math.
+**Stuck on:**
+- Plain-English AI intake, Meterline lead routing and price-drop email capture are intentionally placeholders for now; production-hosted Lighthouse verification is still pending.
+**Tomorrow:**
+- Implement Day 4 plain-English LLM intake behind the existing spend cap, rate limits, input limit and manual-form fallback.
+- Wire the CTA and email signup to real backends when available.
 
 ## Day 4 — YYYY-MM-DD
 **Hours worked:** X
@@ -77,11 +87,14 @@
 
 ## Assumptions
 <!-- No questions allowed during the week: write each assumption you made here. -->
-- Lever order is downgrade → routing → caching → batch → committed, and each step is costed on the post-previous-step workload so savings are marginal and sum to total.
-- Routing sends 70% of a line to the cheapest model one tier more permissive than its quality gate and keeps 30% on the current model; the cheaper blended cost wins.
-- Cache writes are assumed to be 10% of cacheable tokens (90% reads); providers without cache pricing fall back to standard input pricing.
+- Lever order is downgrade → routing → caching → batch → committed, and each step is costed on the post-previous-step workload so savings are marginal and sum to total. A lever saving less than $0.01/month is skipped.
+- Routing sends 70% of a line to the cheapest eligible model up to one quality tier more permissive than its gate and keeps 30% on the current model. Routing is an alternative to a full downgrade, not stacked with it; whichever blended cost is lower wins, and the one-tier quality relaxation needs product confirmation.
+- Cache writes are assumed to be 10% of cacheable tokens (90% reads) at ten or more requests per month. Below that, the write share rises to `1 / requests` so at least one cache write per request is billed and a single request cannot receive impossible cache hits. Models without published cache pricing get no caching savings.
+- Batch applies only to the batchable share where a provider publishes a batch rate: 50% for OpenAI, Anthropic, Google and Mistral; no batch rate is modelled for DeepSeek or Together AI.
 - Committed-use discount is a flat 20% and applies only when post-lever monthly spend is at least $100, allocated proportionally across lines.
 - Quality gates map as `frontier` → tier ≤ 1, `good_enough` → tier ≤ 2, `cheapest` → tier ≤ 4; tier bands follow Artificial Analysis Intelligence Index with documented task-specific overrides.
 - Model prices and tier placements were checked on 2026-12-19 (see `PRICING_SOURCES.md` and `MODEL_TIERS.md`).
-- Meterline CTA is shown when modelled savings are at least $1,000/month.
+- Meterline CTA is shown when modelled savings are at least $1,000/month. Under $50/month triggers an honest small-savings notice; under $1/month is reported as already efficient.
 - Long-context surcharges, priority/regional uplifts, DeepSeek off-peak pricing, and cache storage fees are excluded because they are not uniformly published.
+- The cost engine is pure deterministic arithmetic; no AI is used in estimates. Plain-English LLM intake remains a Day 4 placeholder, and the form works fully without it.
+- Workload drafts stay in browser localStorage only. Meterline lead routing and price-drop email capture are placeholders that send and store nothing.
