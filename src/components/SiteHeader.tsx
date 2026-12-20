@@ -45,12 +45,14 @@ export default function SiteHeader({
           >
             Results
           </Link>
-          <Link
-            href="/#how-it-works"
-            className={`${linkBase} hidden text-ink-soft hover:bg-paper-deep hover:text-ink sm:inline-flex`}
-          >
-            How it works
-          </Link>
+          <span className="hidden sm:inline-flex">
+            <Link
+              href="/#how-it-works"
+              className={`${linkBase} text-ink-soft hover:bg-paper-deep hover:text-ink`}
+            >
+              How it works
+            </Link>
+          </span>
         </nav>
       </div>
     </header>
