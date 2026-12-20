@@ -1,5 +1,5 @@
 import { MODELS } from "../pricing/models";
-import { WorkloadSchema } from "../schemas";
+import { WORKLOAD_LIMITS, WorkloadSchema } from "../schemas";
 import {
   PROVIDERS,
   QUALITY_REQUIREMENTS,
@@ -10,8 +10,13 @@ import {
   type WorkloadLine,
 } from "../types";
 
-export const MIN_LINES = 1;
-export const MAX_LINES = 10;
+export const MIN_LINES = WORKLOAD_LIMITS.lines.min;
+export const MAX_LINES = WORKLOAD_LIMITS.lines.max;
+
+const SHARE_PERCENT = {
+  min: WORKLOAD_LIMITS.share.min * 100,
+  max: WORKLOAD_LIMITS.share.max * 100,
+} as const;
 
 /** One editable line: every input is a string so partial typing is preserved. */
 export interface LineDraft {
@@ -70,48 +75,55 @@ export interface FieldRule {
 export const NUMERIC_FIELD_RULES: Record<
   "requestsPerMonth" | "avgInputTokens" | "avgOutputTokens" | "repeatedPrefixShare" | "batchableShare",
   FieldRule
-> = {
-  requestsPerMonth: {
-    min: 0,
-    max: 10_000_000_000,
-    integer: true,
-    blank: "Enter monthly requests.",
-    notNumber: "Enter a whole number of requests.",
-    range: "Enter between 0 and 10,000,000,000 requests per month.",
-  },
-  avgInputTokens: {
-    min: 0,
-    max: 2_000_000,
-    integer: true,
-    blank: "Enter average input tokens per request.",
-    notNumber: "Enter a whole number of tokens.",
-    range: "Enter between 0 and 2,000,000 input tokens.",
-  },
-  avgOutputTokens: {
-    min: 0,
-    max: 500_000,
-    integer: true,
-    blank: "Enter average output tokens per request.",
-    notNumber: "Enter a whole number of tokens.",
-    range: "Enter between 0 and 500,000 output tokens.",
-  },
-  repeatedPrefixShare: {
-    min: 0,
-    max: 100,
-    integer: false,
-    blank: "Enter the repeated-prefix share, or 0 if none.",
-    notNumber: "Enter a percentage between 0 and 100.",
-    range: "Enter a percentage between 0 and 100.",
-  },
-  batchableShare: {
-    min: 0,
-    max: 100,
-    integer: false,
-    blank: "Enter the batchable share, or 0 if none.",
-    notNumber: "Enter a percentage between 0 and 100.",
-    range: "Enter a percentage between 0 and 100.",
-  },
-};
+> = (() => {
+  const whole = (value: number) => Math.round(value).toLocaleString("en-US");
+  const requests = WORKLOAD_LIMITS.requestsPerMonth;
+  const input = WORKLOAD_LIMITS.avgInputTokens;
+  const output = WORKLOAD_LIMITS.avgOutputTokens;
+  const shareRange = `Enter a percentage between ${SHARE_PERCENT.min} and ${SHARE_PERCENT.max}.`;
+  return {
+    requestsPerMonth: {
+      min: requests.min,
+      max: requests.max,
+      integer: requests.integer,
+      blank: "Enter monthly requests.",
+      notNumber: "Enter a whole number of requests.",
+      range: `Enter between ${whole(requests.min)} and ${whole(requests.max)} requests per month.`,
+    },
+    avgInputTokens: {
+      min: input.min,
+      max: input.max,
+      integer: input.integer,
+      blank: "Enter average input tokens per request.",
+      notNumber: "Enter a whole number of tokens.",
+      range: `Enter between ${whole(input.min)} and ${whole(input.max)} input tokens.`,
+    },
+    avgOutputTokens: {
+      min: output.min,
+      max: output.max,
+      integer: output.integer,
+      blank: "Enter average output tokens per request.",
+      notNumber: "Enter a whole number of tokens.",
+      range: `Enter between ${whole(output.min)} and ${whole(output.max)} output tokens.`,
+    },
+    repeatedPrefixShare: {
+      min: SHARE_PERCENT.min,
+      max: SHARE_PERCENT.max,
+      integer: false,
+      blank: "Enter the repeated-prefix share, or 0 if none.",
+      notNumber: shareRange,
+      range: shareRange,
+    },
+    batchableShare: {
+      min: SHARE_PERCENT.min,
+      max: SHARE_PERCENT.max,
+      integer: false,
+      blank: "Enter the batchable share, or 0 if none.",
+      notNumber: shareRange,
+      range: shareRange,
+    },
+  };
+})();
 
 export type NumericField = keyof typeof NUMERIC_FIELD_RULES;
 
@@ -230,8 +242,11 @@ export function validateDraft(draft: WorkloadDraft): DraftValidation {
     const label = typeof line.label === "string" ? line.label.trim() : "";
     if (label.length === 0) {
       setError("label", "Give this line a short name.");
-    } else if (label.length > 80) {
-      setError("label", "Keep the name to 80 characters or fewer.");
+    } else if (label.length > WORKLOAD_LIMITS.label.maxLength) {
+      setError(
+        "label",
+        `Keep the name to ${WORKLOAD_LIMITS.label.maxLength} characters or fewer.`,
+      );
     }
 
     if (!PROVIDERS.includes(line.provider)) {
@@ -368,7 +383,7 @@ export function errorDomId(lineId: string, field: DraftField): string {
 function fallbackSchemaMessage(field: DraftField): string {
   switch (field) {
     case "label":
-      return "Give this line a short name (80 characters or fewer).";
+      return `Give this line a short name (${WORKLOAD_LIMITS.label.maxLength} characters or fewer).`;
     case "provider":
       return "Choose a provider from the list.";
     case "modelId":

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { MODELS } from "../pricing/models";
 import { PROVIDERS, QUALITY_REQUIREMENTS, TASK_TYPES } from "../types";
-import { MAX_LINES, MIN_LINES, type WorkloadDraft } from "./form";
+import { WORKLOAD_LIMITS } from "../schemas";
+import type { WorkloadDraft } from "./form";
 
 export const DRAFT_STORAGE_KEY = "frugai.workload.draft.v1";
 export const DRAFT_STORAGE_VERSION = 1;
@@ -28,7 +29,10 @@ const DraftLineSchema = z.object({
 });
 
 const DraftSchema = z.object({
-  lines: z.array(DraftLineSchema).min(MIN_LINES).max(MAX_LINES),
+  lines: z
+    .array(DraftLineSchema)
+    .min(WORKLOAD_LIMITS.lines.min)
+    .max(WORKLOAD_LIMITS.lines.max),
 });
 
 const EnvelopeSchema = z.object({

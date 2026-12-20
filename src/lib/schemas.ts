@@ -1,16 +1,33 @@
 import { z } from "zod";
 import { QUALITY_REQUIREMENTS, TASK_TYPES } from "./types";
 
-const share = z.number().min(0).max(1);
+export const WORKLOAD_LIMITS = {
+  lines: { min: 1, max: 10 },
+  label: { minLength: 1, maxLength: 80 },
+  requestsPerMonth: { min: 0, max: 10_000_000_000, integer: true },
+  avgInputTokens: { min: 0, max: 2_000_000, integer: true },
+  avgOutputTokens: { min: 0, max: 500_000, integer: true },
+  share: { min: 0, max: 1 },
+} as const;
+
+const share = z.number().min(WORKLOAD_LIMITS.share.min).max(WORKLOAD_LIMITS.share.max);
+
+function numericField(limits: { min: number; max: number; integer: boolean }) {
+  const base = z.number();
+  return (limits.integer ? base.int() : base).min(limits.min).max(limits.max);
+}
 
 /** Strict schema for a line the cost engine will accept. */
 export const WorkloadLineSchema = z.object({
   id: z.string().min(1),
-  label: z.string().min(1).max(80),
+  label: z
+    .string()
+    .min(WORKLOAD_LIMITS.label.minLength)
+    .max(WORKLOAD_LIMITS.label.maxLength),
   modelId: z.string().min(1),
-  requestsPerMonth: z.number().int().min(0).max(10_000_000_000),
-  avgInputTokens: z.number().int().min(0).max(2_000_000),
-  avgOutputTokens: z.number().int().min(0).max(500_000),
+  requestsPerMonth: numericField(WORKLOAD_LIMITS.requestsPerMonth),
+  avgInputTokens: numericField(WORKLOAD_LIMITS.avgInputTokens),
+  avgOutputTokens: numericField(WORKLOAD_LIMITS.avgOutputTokens),
   taskType: z.enum(TASK_TYPES),
   quality: z.enum(QUALITY_REQUIREMENTS),
   repeatedPrefixShare: share,
@@ -18,7 +35,10 @@ export const WorkloadLineSchema = z.object({
 });
 
 export const WorkloadSchema = z.object({
-  lines: z.array(WorkloadLineSchema).min(1).max(10),
+  lines: z
+    .array(WorkloadLineSchema)
+    .min(WORKLOAD_LIMITS.lines.min)
+    .max(WORKLOAD_LIMITS.lines.max),
 });
 
 export const INTAKE_FIELDS = [
@@ -39,11 +59,18 @@ export type IntakeField = (typeof INTAKE_FIELDS)[number];
  * it guessed rather than read from the text. The user reviews before any maths.
  */
 export const IntakeLineSchema = z.object({
-  label: z.string().min(1).max(80),
+  label: z
+    .string()
+    .min(WORKLOAD_LIMITS.label.minLength)
+    .max(WORKLOAD_LIMITS.label.maxLength),
   modelId: z.string().min(1).nullable(),
-  requestsPerMonth: z.number().int().min(0).nullable(),
-  avgInputTokens: z.number().int().min(0).nullable(),
-  avgOutputTokens: z.number().int().min(0).nullable(),
+  requestsPerMonth: z
+    .number()
+    .int()
+    .min(WORKLOAD_LIMITS.requestsPerMonth.min)
+    .nullable(),
+  avgInputTokens: z.number().int().min(WORKLOAD_LIMITS.avgInputTokens.min).nullable(),
+  avgOutputTokens: z.number().int().min(WORKLOAD_LIMITS.avgOutputTokens.min).nullable(),
   taskType: z.enum(TASK_TYPES).nullable(),
   quality: z.enum(QUALITY_REQUIREMENTS).nullable(),
   repeatedPrefixShare: share.nullable(),
@@ -52,7 +79,10 @@ export const IntakeLineSchema = z.object({
 });
 
 export const IntakeResponseSchema = z.object({
-  lines: z.array(IntakeLineSchema).min(1).max(10),
+  lines: z
+    .array(IntakeLineSchema)
+    .min(WORKLOAD_LIMITS.lines.min)
+    .max(WORKLOAD_LIMITS.lines.max),
 });
 
 export type WorkloadLineInput = z.infer<typeof WorkloadLineSchema>;
