@@ -146,7 +146,7 @@ export default function Home() {
                   −{previewPct}% / month
                 </span>
               </div>
-              <div className="mt-4 flex items-end justify-between gap-3 border-b border-dashed border-line pb-4">
+              <div className="mt-4 flex flex-col gap-3 border-b border-dashed border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <p className="text-sm text-ink-soft">Today</p>
                   <p className="font-display text-3xl font-bold tabular-nums text-ink">
@@ -156,10 +156,13 @@ export default function Home() {
                     </span>
                   </p>
                 </div>
-                <span aria-hidden="true" className="pb-1 text-2xl text-leaf">
+                <span
+                  aria-hidden="true"
+                  className="hidden pb-1 text-2xl text-leaf sm:inline"
+                >
                   →
                 </span>
-                <div className="text-right">
+                <div className="sm:text-right">
                   <p className="text-sm text-ink-soft">After FrugAI</p>
                   <p className="font-display text-3xl font-bold tabular-nums text-leaf-dark">
                     {previewOptimized}
