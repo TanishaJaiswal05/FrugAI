@@ -13,6 +13,7 @@ import {
   COMMITTED_MIN_MONTHLY_USD,
   LEVER_ORDER,
   METERLINE_CTA_SAVINGS_USD,
+  MIN_LEVER_SAVINGS_USD,
   QUALITY_MAX_TIER,
   ROUTING_ROUTED_SHARE,
   type Lever,
@@ -47,6 +48,8 @@ export interface EngineOptions {
   committedMinMonthlyUsd?: number;
   /** Default METERLINE_CTA_SAVINGS_USD (1000). */
   meterlineCtaThresholdUsd?: number;
+  /** Default MIN_LEVER_SAVINGS_USD (0.01). */
+  minLeverSavingsUsd?: number;
 }
 
 export interface ModelShare {
@@ -186,7 +189,7 @@ export function optimizeWorkload(
     notes.push("No monthly spend to optimize.");
   } else if (totalSavings < 1) {
     notes.push(
-      "Already efficient: none of the modelled levers finds meaningful savings.",
+      "Already efficient: modelled savings are under $1/month, too small to act on.",
     );
   } else if (totalSavings < 50) {
     notes.push(`Small savings: about $${totalSavings.toFixed(2)}/month, under $50.`);
@@ -225,6 +228,10 @@ export function optimizeLineThroughBatch(
   const cacheWriteShare = clamp01(
     options.cacheWriteShare ?? CACHE_WRITE_SHARE,
   );
+  const minSavings = Math.max(
+    0,
+    options.minLeverSavingsUsd ?? MIN_LEVER_SAVINGS_USD,
+  );
 
   const current = models.find((model) => model.id === line.modelId);
   if (!current) {
@@ -248,7 +255,7 @@ export function optimizeLineThroughBatch(
   );
   const downgradeCost =
     downgradeCandidate != null &&
-    downgradeCandidate.cost < baselineUsd - EPSILON
+    worthIt(baselineUsd - downgradeCandidate.cost, minSavings)
       ? downgradeCandidate.cost
       : null;
 
@@ -266,7 +273,7 @@ export function optimizeLineThroughBatch(
     if (candidate != null) {
       const blended =
         baselineUsd * (1 - routedShare) + candidate.cost * routedShare;
-      if (blended < baselineUsd - EPSILON) {
+      if (worthIt(baselineUsd - blended, minSavings)) {
         routingCandidate = candidate;
         routingCost = blended;
       }
@@ -300,7 +307,7 @@ export function optimizeLineThroughBatch(
     : routingApplied
       ? `Skipped: partial routing to ${routingCandidate!.model.displayName} costs less than a full downgrade.`
       : downgradeCandidate != null
-        ? `Skipped: ${downgradeCandidate.model.displayName} was not cheaper for this workload.`
+        ? `Skipped: ${downgradeCandidate.model.displayName} would save less than $${minSavings.toFixed(2)}/month or is not cheaper.`
         : `No cheaper model meets the "${line.quality}" quality bar for ${line.taskType}.`;
   const downgradeStep: LeverStep = {
     lever: "downgrade",
@@ -323,27 +330,50 @@ export function optimizeLineThroughBatch(
       ? `Routed ${percent(routedShare)} of requests to ${routingCandidate!.model.displayName} (tier ${routingCandidate!.tier}) and kept ${percent(1 - routedShare)} on ${current.displayName}.`
       : downgradeApplied
         ? "Not needed: a full downgrade is at least as cheap."
-        : "No cheaper model within one quality tier, or routing would not save money.",
+        : `No cheaper model within one quality tier, or routing would save less than $${minSavings.toFixed(2)}/month.`,
   };
 
   // --- Step 3: caching (on the selected portfolio, using its own prices) ---
-  const afterCaching = portfolioCachedCost(line, portfolio, cacheWriteShare);
+  const cachingCandidate = portfolioCachedCost(
+    line,
+    portfolio,
+    cacheWriteShare,
+  );
+  const cachingSavings = afterRouting - cachingCandidate;
+  const cachingApplied = worthIt(cachingSavings, minSavings);
+  const afterCaching = cachingApplied ? cachingCandidate : afterRouting;
   const cachingStep: LeverStep = {
     lever: "caching",
     costBefore: afterRouting,
     costAfter: afterCaching,
-    savings: afterRouting - afterCaching,
-    note: cachingNote(line, portfolio, cacheWriteShare),
+    savings: cachingApplied ? cachingSavings : 0,
+    note: cachingApplied
+      ? cachingNote(line, portfolio)
+      : cachingSkippedNote(
+          line,
+          portfolio,
+          afterRouting,
+          minSavings,
+        ),
   };
 
   // --- Step 4: batch (on the post-caching cost) ---
-  const afterBatch = portfolioBatchCost(line, portfolio, cacheWriteShare);
+  const batchCandidate = portfolioBatchCost(
+    line,
+    portfolio,
+    cacheWriteShare,
+  );
+  const batchSavings = afterCaching - batchCandidate;
+  const batchApplied = worthIt(batchSavings, minSavings);
+  const afterBatch = batchApplied ? batchCandidate : afterCaching;
   const batchStep: LeverStep = {
     lever: "batch",
     costBefore: afterCaching,
     costAfter: afterBatch,
-    savings: afterCaching - afterBatch,
-    note: batchNote(line, portfolio),
+    savings: batchApplied ? batchSavings : 0,
+    note: batchApplied
+      ? batchNote(line, portfolio)
+      : batchSkippedNote(line, portfolio, minSavings),
   };
 
   return {
@@ -492,7 +522,19 @@ function portfolioBatchCost(
 function cachingNote(
   line: WorkloadLine,
   portfolio: PortfolioPortion[],
-  cacheWriteShare: number,
+): string {
+  const names = portfolio
+    .filter((portion) => portion.model.cacheReadPerMTok != null)
+    .map((portion) => portion.model.displayName)
+    .join(", ");
+  return `Cached ${percent(line.repeatedPrefixShare)} of input tokens on ${names} at provider cache read/write prices.`;
+}
+
+function cachingSkippedNote(
+  line: WorkloadLine,
+  portfolio: PortfolioPortion[],
+  afterRouting: number,
+  minSavings: number,
 ): string {
   if (line.repeatedPrefixShare <= 0) {
     return "No repeated prefix in the workload, so caching does not apply.";
@@ -503,11 +545,31 @@ function cachingNote(
   if (cacheable.length === 0) {
     return "The selected model has no published cached-input price, so caching savings are $0.";
   }
-  const names = cacheable
-    .map((portion) => portion.model.displayName)
-    .join(", ");
-  const writePct = Math.round(clamp01(cacheWriteShare) * 100);
-  return `Cached ${percent(line.repeatedPrefixShare)} of input tokens on ${names} at provider cache prices (${writePct}% writes, ${100 - writePct}% reads).`;
+  if (afterRouting <= 0) {
+    return "No monthly cost left to cache.";
+  }
+  return `Caching is not recommended here: it would save less than $${minSavings.toFixed(2)}/month or would cost more than list input at this request volume.`;
+}
+
+function batchSkippedNote(
+  line: WorkloadLine,
+  portfolio: PortfolioPortion[],
+  minSavings: number,
+): string {
+  if (line.batchableShare <= 0) {
+    return "No batchable requests in this line.";
+  }
+  const discounted = portfolio.filter(
+    (portion) => portion.model.batchDiscount != null,
+  );
+  if (discounted.length === 0) {
+    return "The selected model has no stated batch discount, so batch savings are $0.";
+  }
+  return `Batch is not recommended here: it would save less than $${minSavings.toFixed(2)}/month at this request volume.`;
+}
+
+function worthIt(savings: number, minSavings: number): boolean {
+  return savings > EPSILON && savings + EPSILON >= minSavings;
 }
 
 function batchNote(line: WorkloadLine, portfolio: PortfolioPortion[]): string {

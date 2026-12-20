@@ -61,7 +61,8 @@ Batch: Together offers discounted batch rates on "select models" but states no p
 Assumptions (not provider prices)
 Meterline committed capacity: flat 20% off the bill remaining after downgrade, routing, caching and batch. It is only modelled when that remaining bill is at least $100/month; below that the committed lever reports $0, because a committed contract would not realistically be offered.
 Routing split: 70% of a line's requests go to the cheapest model within one quality tier of the stated requirement, and 30% stay on the current model for ambiguous or high-risk requests. 70/30 is a conservative default: routing is only used when its blended cost is lower than both keeping the current model and a full downgrade.
-Cache write share: where a provider bills cache writes separately, 10% of cacheable tokens are billed as writes and 90% as reads (roughly one write per ten requests). The workload schema has no hit-rate field, so this is a stated assumption rather than a measured value.
+Cache write share: where a provider bills cache writes separately, writes are assumed to happen at least once per request. At 10 or more requests the write share is 10% of cacheable tokens and the other 90% are reads; below 10 requests the write share rises to 1 / requests (so a single request is billed as a write, not an impossible cache hit). The workload schema has no hit-rate field, so this is a stated assumption rather than a measured value.
+Caching is only recommended when it produces a positive saving of at least $0.01/month; otherwise it is reported as $0 with the reason. More generally, any lever whose marginal monthly saving is below $0.01 is skipped rather than presented as a recommendation.
 Quality tiers: see MODEL_TIERS.md. Tier bands, per-task placements and judgment calls are documented there with sources.
 Meterline CTA: shown once modelled monthly savings reach $1,000.
 Simplifications (known gaps, stated honestly)

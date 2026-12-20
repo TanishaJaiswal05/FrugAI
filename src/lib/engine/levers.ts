@@ -42,9 +42,19 @@ export const ROUTING_ROUTED_SHARE = 0.7;
 /**
  * Cache write share: of the cacheable (repeated-prefix) tokens, 10% are
  * billed as cache writes and 90% as cache reads (roughly one write per ten
- * requests). Stated in PRICING_SOURCES.md "Assumptions".
+ * requests). At fewer than ten requests for a portion, the write share rises
+ * to 1 / requests (at least one write per request) so a single request is
+ * never credited with impossible cache hits. Stated in PRICING_SOURCES.md
+ * "Assumptions".
  */
 export const CACHE_WRITE_SHARE = 0.1;
+
+/**
+ * Do not recommend a lever whose monthly saving is below one cent. This
+ * suppresses sub-cent "savings" from micro-workloads and from caching at very
+ * low request volume, where the cache would never pay back.
+ */
+export const MIN_LEVER_SAVINGS_USD = 0.01;
 
 /** Show the Meterline CTA once modelled savings reach this many USD/month. */
 export const METERLINE_CTA_SAVINGS_USD = 1000;

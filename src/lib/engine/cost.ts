@@ -38,8 +38,11 @@ export function baselineMonthlyCost(
  *   and the full input is billed at list price.
  * - No separate write fee (cacheWritePerMTok === null): every cached token is
  *   billed at the cache-read price.
- * - Separate write fee: 10% of cacheable tokens are billed as writes and 90%
- *   as reads (CACHE_WRITE_SHARE, stated in PRICING_SOURCES.md).
+ * - Separate write fee: writes happen at least once per request. The write
+ *   share is CACHE_WRITE_SHARE (10%) at ten or more requests, and rises to
+ *   1 / requests below that so one request is not assumed to get cache hits.
+ *   Writes are billed at cacheWritePerMTok; the rest of the cacheable tokens
+ *   are billed at cacheReadPerMTok.
  */
 export function cachedMonthlyCost(
   line: Pick<
@@ -82,7 +85,11 @@ export function cachedMonthlyCost(
   if (model.cacheWritePerMTok == null) {
     cachedCost = tokenCost(cachedTokens, model.cacheReadPerMTok);
   } else {
-    const writeTokens = cachedTokens * clamp01(cacheWriteShare);
+    const minWriteShare = requests > 0 ? 1 / requests : 1;
+    const effectiveWriteShare = clamp01(
+      Math.max(cacheWriteShare, minWriteShare),
+    );
+    const writeTokens = cachedTokens * effectiveWriteShare;
     cachedCost =
       tokenCost(writeTokens, model.cacheWritePerMTok) +
       tokenCost(cachedTokens - writeTokens, model.cacheReadPerMTok);
@@ -106,7 +113,8 @@ export function batchMonthlyCost(
   if (model.batchDiscount == null || batchableShare <= 0) return cost;
   const batchable = cost * clamp01(batchableShare);
   const rest = cost - batchable;
-  return rest + batchable * (1 - model.batchDiscount);
+  const discount = clamp01(model.batchDiscount);
+  return rest + batchable * (1 - discount);
 }
 
 function clamp01(value: number): number {

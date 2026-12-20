@@ -207,7 +207,8 @@ describe("caching and batch", () => {
             modelId: "cache-write",
             quality: "frontier",
             repeatedPrefixShare: 1,
-            requestsPerMonth: 1,
+            requestsPerMonth: 1_000,
+            avgInputTokens: 1_000,
           }),
         ],
       },
@@ -239,7 +240,8 @@ describe("caching and batch", () => {
             modelId: "no-write",
             quality: "frontier",
             repeatedPrefixShare: 1,
-            requestsPerMonth: 1,
+            requestsPerMonth: 1_000,
+            avgInputTokens: 1_000,
           }),
         ],
       },
@@ -266,7 +268,8 @@ describe("caching and batch", () => {
             modelId: "no-cache",
             quality: "frontier",
             repeatedPrefixShare: 1,
-            requestsPerMonth: 1,
+            requestsPerMonth: 1_000,
+            avgInputTokens: 1_000,
           }),
         ],
       },
@@ -281,6 +284,76 @@ describe("caching and batch", () => {
       10,
     );
     expect(noCacheResult.optimizedMonthlyUsd).toBeCloseTo(10, 10);
+  });
+
+  it("does not recommend caching at very low volume when the write fee beats the saving", () => {
+    const writeCostsMore = model({
+      id: "write-costs-more",
+      inputPerMTok: 10,
+      cacheReadPerMTok: 1,
+      cacheWritePerMTok: 12.5,
+    });
+    const result = optimizeWorkload(
+      {
+        lines: [
+          line({
+            modelId: "write-costs-more",
+            quality: "frontier",
+            repeatedPrefixShare: 1,
+            requestsPerMonth: 1,
+          }),
+        ],
+      },
+      {
+        models: [writeCostsMore],
+        tiers: tiersFor({ "write-costs-more": 1 }),
+        ...NO_COMMITTED,
+      },
+    );
+
+    // One request can only produce a cache write (12.5 > 10 list input), so
+    // caching is negative and must be skipped rather than recommended.
+    const caching = lineStep(result.lines[0], "caching");
+    expect(caching.costAfter).toBeCloseTo(10, 10);
+    expect(caching.savingsUsd).toBeCloseTo(0, 10);
+    expect(caching.note).toMatch(/not recommended/i);
+    expect(result.optimizedMonthlyUsd).toBeCloseTo(10, 10);
+  });
+
+  it("skips sub-cent caching on a tiny workload and reports already efficient", () => {
+    const tinyCache = model({
+      id: "tiny-cache",
+      inputPerMTok: 1,
+      cacheReadPerMTok: 0.1,
+    });
+    const result = optimizeWorkload(
+      {
+        lines: [
+          line({
+            modelId: "tiny-cache",
+            quality: "frontier",
+            repeatedPrefixShare: 1,
+            requestsPerMonth: 1,
+            avgInputTokens: 1_000,
+            avgOutputTokens: 0,
+          }),
+        ],
+      },
+      {
+        models: [tinyCache],
+        tiers: tiersFor({ "tiny-cache": 1 }),
+        ...NO_COMMITTED,
+      },
+    );
+
+    // Baseline $0.001; a cache hit saves $0.0009, below the $0.01 floor.
+    expect(result.baselineMonthlyUsd).toBeCloseTo(0.001, 10);
+    expect(lineStep(result.lines[0], "caching").savingsUsd).toBeCloseTo(
+      0,
+      10,
+    );
+    expect(result.totalSavingsUsd).toBeCloseTo(0, 10);
+    expect(result.notes.join(" ")).toMatch(/already efficient/i);
   });
 
   it("applies the batch discount to the batchable share only, on post-cache cost", () => {
