@@ -59,10 +59,10 @@ export type IntakeField = (typeof INTAKE_FIELDS)[number];
  * it guessed rather than read from the text. The user reviews before any maths.
  */
 export const IntakeLineSchema = z.object({
-  label: z
-    .string()
-    .min(WORKLOAD_LIMITS.label.minLength)
-    .max(WORKLOAD_LIMITS.label.maxLength),
+  // Looser than the final schema: the LLM may return a long label, and
+  // postProcessIntake() truncates it to WORKLOAD_LIMITS.label.maxLength.
+  // Rejecting the whole answer over a long label would be a needless fallback.
+  label: z.string().min(WORKLOAD_LIMITS.label.minLength).max(200),
   modelId: z.string().min(1).nullable(),
   requestsPerMonth: z
     .number()
