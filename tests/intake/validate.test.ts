@@ -31,4 +31,65 @@ describe("intake output validation", () => {
     const result = parseIntakeOutput(JSON.stringify({ lines: [bad] }));
     expect(result).toMatchObject({ ok: false, reason: "schema_mismatch" });
   });
+
+  it("accepts a line where every optional value is null", () => {
+    const sparse = {
+      ...validLine,
+      modelId: null,
+      requestsPerMonth: null,
+      avgInputTokens: null,
+      avgOutputTokens: null,
+      taskType: null,
+      quality: null,
+      repeatedPrefixShare: null,
+      batchableShare: null,
+      inferred: [],
+    };
+    const result = parseIntakeOutput(JSON.stringify({ lines: [sparse] }));
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects a negative share and a negative request count", () => {
+    const badShare = parseIntakeOutput(
+      JSON.stringify({ lines: [{ ...validLine, repeatedPrefixShare: -0.1 }] }),
+    );
+    const badCount = parseIntakeOutput(
+      JSON.stringify({ lines: [{ ...validLine, requestsPerMonth: -1 }] }),
+    );
+    expect(badShare).toMatchObject({ ok: false, reason: "schema_mismatch" });
+    expect(badCount).toMatchObject({ ok: false, reason: "schema_mismatch" });
+  });
+
+  it("rejects an empty lines array", () => {
+    const result = parseIntakeOutput(JSON.stringify({ lines: [] }));
+    expect(result).toMatchObject({ ok: false, reason: "schema_mismatch" });
+  });
+
+  it("rejects more than 10 lines", () => {
+    const lines = Array.from({ length: 11 }, () => validLine);
+    const result = parseIntakeOutput(JSON.stringify({ lines }));
+    expect(result).toMatchObject({ ok: false, reason: "schema_mismatch" });
+  });
+
+  it("strips unexpected extra fields instead of failing the whole answer", () => {
+    const withExtra = {
+      ...validLine,
+      surprise: "ignore this",
+      cost: 12.34,
+    };
+    const result = parseIntakeOutput(JSON.stringify({ lines: [withExtra] }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect("surprise" in result.data.lines[0]).toBe(false);
+    expect("cost" in result.data.lines[0]).toBe(false);
+  });
+
+  it("rejects an inferred entry that is not a real field name", () => {
+    const result = parseIntakeOutput(
+      JSON.stringify({
+        lines: [{ ...validLine, inferred: ["favouriteColour"] }],
+      }),
+    );
+    expect(result).toMatchObject({ ok: false, reason: "schema_mismatch" });
+  });
 });

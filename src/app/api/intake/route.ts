@@ -1,19 +1,28 @@
-import { NextResponse } from "next/server";
+import { createUpstashRedis, readUpstashConfig } from "@/lib/guards/redis";
+import { createLlmClient } from "@/lib/intake/client";
+import { readIntakeConfig } from "@/lib/intake/config";
+import { createIntakeHandler } from "@/lib/intake/handler";
 
 /**
  * POST /api/intake  { description: string }
- * TODO (Day 4): rate limit -> length check -> spend-cap check -> LLM call with
- * JSON output -> parseIntakeOutput() -> respond.
- * Contract: on ANY failure respond { ok: false, fallback: "manual", message }
- * so the client shows the manual form. The app must work with AI off.
+ *
+ * The LLM only turns plain English into structured workload lines. Cost maths
+ * stays in deterministic code, and every failure returns
+ * { ok: false, fallback: "manual", message } so the UI shows the manual form.
+ *
+ * Dependencies are resolved per request so a local env change takes effect
+ * without a rebuild, and so the handler itself stays testable.
+ *
+ * Note: no `runtime` segment config here. Cache Components (enabled in this
+ * Next version) rejects it, and the default runtime is already Node.js.
  */
-export async function POST() {
-  return NextResponse.json(
-    {
-      ok: false,
-      fallback: "manual",
-      message: "AI intake is not enabled yet. Please use the manual form.",
-    },
-    { status: 501 },
-  );
+export async function POST(request: Request) {
+  const config = readIntakeConfig();
+  const redisConfig = readUpstashConfig();
+  const handler = createIntakeHandler({
+    llm: config ? createLlmClient(config) : null,
+    redis: redisConfig ? createUpstashRedis(redisConfig) : null,
+    pricing: config?.pricing ?? null,
+  });
+  return handler(request);
 }
