@@ -46,6 +46,7 @@ import {
   parseStoredDraft,
   saveStoredDraft,
 } from "@/lib/workload/storage";
+import IntakeAssistant from "@/components/IntakeAssistant";
 
 const emptySubscribe = () => () => {};
 const getClientSnapshot = () => true;
@@ -301,6 +302,28 @@ function WorkloadFormInner() {
     router.push("/results");
   }
 
+  /**
+   * Accept a reviewed AI extraction: re-id the lines so later "add line"
+   * actions keep working, persist, then open the deterministic results page.
+   * Returns false when storage is blocked so the intake UI can explain it.
+   */
+  function applyIntake(extracted: WorkloadDraft): boolean {
+    const next: WorkloadDraft = {
+      lines: extracted.lines.map((line, index) => ({
+        ...line,
+        id: `line-${index + 1}`,
+      })),
+    };
+    const ok = commit(next);
+    if (!ok) return false;
+    setErrors({});
+    setFormErrors([]);
+    setSubmitted(false);
+    setExampleNote(null);
+    router.push("/results");
+    return true;
+  }
+
   const fieldErrorCount = Object.values(errors).reduce(
     (count, lineErrors) => count + Object.keys(lineErrors).length,
     0,
@@ -355,40 +378,15 @@ function WorkloadFormInner() {
         ) : null}
       </section>
 
-      <aside
-        aria-labelledby="ai-placeholder-heading"
-        className="flex flex-col gap-3 rounded-2xl border-2 border-dashed border-leaf/35 bg-mint/60 p-5 sm:flex-row sm:items-start sm:p-6"
-      >
-        <span
-          aria-hidden="true"
-          className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-forest font-mono text-xs font-bold text-lime"
-        >
-          AI
-        </span>
-        <div>
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-leaf-dark">
-            Placeholder · Day 4 · not enabled yet
-          </p>
-          <h3
-            id="ai-placeholder-heading"
-            className="mt-1 font-bold text-ink"
-          >
-            Plain-English intake is planned for the next build
-          </h3>
-          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-soft">
-            Soon you’ll be able to paste a sentence like “support bot, 40k
-            chats a month” and review it as a filled-in form. It is deliberately
-            not wired up yet — everything on this page works without AI, and
-            the cost maths never calls a model.
-          </p>
-        </div>
-      </aside>
+      <IntakeAssistant onConfirm={applyIntake} />
 
       <form
         noValidate
+        id="manual-workload-form"
+        tabIndex={-1}
         onSubmit={handleSubmit}
         aria-label="Workload details"
-        className="space-y-5"
+        className="space-y-5 scroll-mt-24 focus:outline-none focus:ring-4 focus:ring-leaf/25"
       >
         {hasErrors ? (
           <div
