@@ -179,14 +179,13 @@ The model's answer is never trusted directly:
 
 ### What I tried that didn't work
 
-<!--
-  PLACEHOLDER — YOU FILL THIS IN FROM YOUR REAL ITERATIONS.
-  I did not run prompt iterations, so nothing is written here. Replace each
-  bullet with what actually happened. Useful detail per attempt: the change,
-  the input that broke it, the bad output, and the next change.
--->
+**No live model iterations have been run yet.** The prompt was written and
+committed once on Day 4 and has only been exercised with mocked model outputs
+in the test suite. There are no real failed attempts to record, and I will not
+invent any.
 
-> **TODO (you):** add one entry per failed prompt attempt. Suggested shape:
+> **TODO (you):** after your first live runs, replace this note with one entry
+> per failed attempt:
 >
 > - **Attempt <!-- n --> — <!-- short name -->**
 >   - Change: <!-- what you changed in the prompt or settings -->
@@ -196,15 +195,11 @@ The model's answer is never trusted directly:
 
 ### Version history
 
-<!--
-  PLACEHOLDER — YOU FILL THIS IN. Keep each version and the input that broke
-  it; this feeds RETRO #3. Do not invent versions you did not run.
--->
-
 | Version | Date | Prompt change | Input that broke it | What changed next |
 |---|---|---|---|---|
-| <!-- TODO (you): your real v1 --> | | | | |
-| <!-- TODO (you): your real v2 --> | | | | |
+| Initial committed prompt | 2026-12-21 | First version (system prompt above): schema-shaped output, null-over-guess, `inferred`, delimited description | Not yet run against a live model | Pending live iterations |
+| <!-- TODO (you): your next version --> | | | | |
 
 The prompt currently in `src/lib/intake/prompt.ts` is the version committed on
-Day 4. Rename its row to match whatever version number your real history uses.
+Day 4. Add one row per real change you make after a live run; rename the first
+row to match whatever version numbering you use.
