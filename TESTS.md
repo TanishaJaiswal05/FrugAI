@@ -1,16 +1,41 @@
 # Tests
 
 Run all: `npm test` (Vitest). CI runs lint, type-check and tests on every push to `main`.
+No test makes a real network call: the LLM client is either mocked at the
+`LlmClient` interface or given a fake `fetch`, and Redis is
+`tests/helpers/fakeRedis.ts` (in-memory, commands queued one at a time like
+Redis's single-threaded command loop).
 
 | File | Covers |
 |---|---|
 | `tests/engine/cost.test.ts` | Per-million token pricing; monthly input+output cost; zero-request edge case |
 | `tests/engine/optimize.test.ts` | Downgrade respects quality tier; caching uses provider cache read/write prices; low-volume cache writes skipped instead of shown as savings; batch applies to batchable share only; lever order and marginal savings sum to total with no double-counting; committed discount threshold; efficient setups report ~$0; tier data integrity |
-| `tests/intake/validate.test.ts` | Valid LLM JSON accepted (also inside code fences); non-JSON rejected; schema violations rejected |
+| `tests/guards/spend.test.ts` | Reservation under the cap succeeds and is recorded; a reservation that exactly fills the cap passes and the next is refused; reconcile refunds to reported usage; reconcile never refunds above the reservation; reconcile is idempotent; 10 concurrent reservations cannot exceed the cap; separate counter per UTC day; Redis failure propagates so the route can fail closed |
+| `tests/guards/rateLimit.test.ts` | Allows exactly the limit then blocks; separate buckets per IP and scope; Redis failure propagates so the route can fail closed |
+| `tests/intake/config.test.ts` | Complete env config parsed and trailing slash stripped; missing key, model, price, source URL or check date returns null (AI off); zero/negative/malformed prices and bad dates rejected; HTTPS required for remote hosts with a localhost exception; default base URL; `LLM_RESPONSE_FORMAT=none` omits JSON mode |
+| `tests/intake/validate.test.ts` | Valid JSON accepted, including fenced JSON and an all-null line; non-JSON rejected; wrong enum, share outside 0–1, negative numbers rejected; empty lines array rejected; more than 10 lines rejected; extra unexpected fields stripped rather than failing; `inferred` containing an unknown field name rejected |
+| `tests/intake/resolve.test.ts` | Model-name resolution: exact ids, display-name case/spacing variants, provider prefix, parenthetical suffix, unique prefix; ambiguous family → null; `GPT-4-class` and unknown names → null; clamping of requests/tokens/shares; label trim/truncate; `inferred` deduplicated and null fields dropped |
+| `tests/intake/prompt.test.ts` | System prompt lists every task type, quality value, inferred field and known model id; says null over guesses and never invent an id; treats the description as data and ignores injection; contains no prices or cost maths; user message is delimited and description never enters the system prompt; literal delimiter text is neutralised |
+| `tests/intake/client.test.ts` | Request shape (model, `temperature: 0`, `max_tokens`, `response_format`, system+user messages); usage parsed; missing usage → null; JSON mode can be turned off; non-2xx → generic `LlmError` with no key or provider body in the message; malformed payload rejected; `AbortController` timeout fires at `LIMITS.llmTimeoutMs` (fake timers, no network) |
+| `tests/intake/review.test.ts` | Null intake values become empty strings and shares become percentages; missing-field list drives "Needs input"; provider derived from the chosen model; a complete review converts to a draft the shared validator accepts; DOM ids namespaced away from the manual form |
+| `tests/intake/handler.test.ts` | Route handler with mocked LLM + limiter: success path returns resolved lines and reconciles spend; missing usage keeps the reservation; LLM timeout → 504 manual fallback; non-JSON → 502; schema mismatch → 502; cap reached → 503 `paused` with zero LLM calls; rate limit after 10 calls → 429; `x-forwarded-for` first entry is the bucket key and other IPs are unaffected; Redis down → 503; Redis null → 503; missing LLM/pricing → 503; over-length input → 413; oversized body → 413; missing/empty/non-string/non-JSON body → 400; prompt-injection description still yields schema-valid output, and a derailed injection output falls back cleanly; IP derivation (first XFF, port stripping, bracketed IPv6, `x-real-ip`, unknown bucket) |
 | `tests/workload/form.test.ts` | Drafts validated with the shared Zod schemas: default and all examples valid; percent inputs convert to 0..1 shares; inline errors for blank, non-integer, out-of-range and over-long inputs; unknown/wrong-provider models and bad enums rejected; 1–10 line limit and duplicate ids; first-invalid-field helper for focus |
 | `tests/workload/storage.test.ts` | Versioned localStorage envelope round-trip; corrupted, missing, outdated, stale-model, provider-mismatch and duplicate-id data fall back to null; in-progress drafts with blank fields still restore; SSR guard returns null and blocked reads/writes fail quietly |
 | `tests/workload/report.test.ts` | Hand-checked default report ($900 -> $177.27, lever sum equals total); deterministic routing/downgrade/keep reasons and recommended changes; top-3 model options with price, tier and trade-off text; lever chart text alternative; honesty bands at $1/$50/$1,000; assumption lines include 20% committed, 70/30 routing, cache write share, check date and exclusions; USD/date/tier formatting |
 
-**Current suite:** 6 files, 53 tests (22 engine + 3 intake validation + 28 Day 3 workload form/storage/report). `npm run build` is still run manually; CI runs lint, type-check and tests.
+**Current suite:** 14 files, 123 tests (22 engine, 28 Day 3 workload form/storage/report, 73 Day 4 guards + intake validation, prompt, client, config, review and handler). `npm run build` is run manually here; CI runs lint, type-check and tests.
+
+**Fake Redis caveat:** `tests/helpers/fakeRedis.ts` re-implements the three Lua
+scripts (`RESERVE_SCRIPT`, `RECONCILE_SCRIPT`, `RATE_LIMIT_SCRIPT`) in JS with
+serialized execution. The tests prove the callers pass the right keys/args and
+that the cap invariant holds under concurrency at the command level. The Lua
+scripts themselves are **VERIFY BY HAND**: run one reserve/reconcile/rate-limit
+round trip against a real Upstash database before deploying.
+
+**Not covered by automated tests (VERIFY BY HAND):** the intake model's real
+output quality against the prompt (including the "GPT-4-class" example),
+provider JSON-mode compatibility, the actual HTTP round trip to the LLM and
+Upstash, the browser review/confirm flow, and the deployed Vercel function
+timeout vs the 15 s LLM timeout.
 
 <!-- Minimum 8 tests: at least 5 on the cost engine (one MUST prove levers aren't double-counted) and at least 2 on LLM-output validation. Add each new test file here. -->
