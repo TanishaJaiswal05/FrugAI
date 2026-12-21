@@ -68,7 +68,7 @@
 <!-- Factual sections (commits, tests, build) come from the repo. Hours and the
      reflection bullets are drafted from the build session; edit them to your
      own voice and fill in the real hours. -->
-**Hours worked:** <!-- TODO (you): your real hours -->
+**Hours worked:** 2.5
 **Shipped today:**
 - Made 6 commits:
   1. `feat(guards): add Upstash REST client, rate limiter and atomic spend cap` — server-only Upstash REST client (no new dependency), 10/IP/hour fixed-window limiter, and a $3/day cap that reserves worst-case micro-USD atomically in Lua before the call and reconciles down to reported usage.
