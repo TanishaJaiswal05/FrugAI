@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MODELS } from "./pricing/models";
 import { QUALITY_REQUIREMENTS, TASK_TYPES } from "./types";
 
 export const WORKLOAD_LIMITS = {
@@ -17,8 +18,7 @@ function numericField(limits: { min: number; max: number; integer: boolean }) {
   return (limits.integer ? base.int() : base).min(limits.min).max(limits.max);
 }
 
-/** Strict schema for a line the cost engine will accept. */
-export const WorkloadLineSchema = z.object({
+const workloadLineShape = {
   id: z.string().min(1),
   label: z
     .string()
@@ -32,7 +32,10 @@ export const WorkloadLineSchema = z.object({
   quality: z.enum(QUALITY_REQUIREMENTS),
   repeatedPrefixShare: share,
   batchableShare: share,
-});
+};
+
+/** Schema for a line the cost engine will accept. */
+export const WorkloadLineSchema = z.object(workloadLineShape);
 
 export const WorkloadSchema = z.object({
   lines: z
@@ -40,6 +43,46 @@ export const WorkloadSchema = z.object({
     .min(WORKLOAD_LIMITS.lines.min)
     .max(WORKLOAD_LIMITS.lines.max),
 });
+
+const KNOWN_MODEL_IDS = new Set(MODELS.map((model) => model.id));
+
+/**
+ * Stricter schema for data arriving over the network (share reports and lead
+ * capture). Unexpected keys are rejected rather than stripped, every model id
+ * must exist in the price list (so a stored report can always be recomputed),
+ * and line ids must be unique.
+ */
+export const StrictWorkloadLineSchema = z.strictObject(workloadLineShape);
+
+export const StrictWorkloadSchema = z
+  .strictObject({
+    lines: z
+      .array(StrictWorkloadLineSchema)
+      .min(WORKLOAD_LIMITS.lines.min)
+      .max(WORKLOAD_LIMITS.lines.max),
+  })
+  .superRefine((value, context) => {
+    const seen = new Set<string>();
+    value.lines.forEach((line, index) => {
+      if (seen.has(line.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["lines", index, "id"],
+          message: "Duplicate workload line id.",
+        });
+      }
+      seen.add(line.id);
+      if (!KNOWN_MODEL_IDS.has(line.modelId)) {
+        context.addIssue({
+          code: "custom",
+          path: ["lines", index, "modelId"],
+          message: "Unknown model id.",
+        });
+      }
+    });
+  });
+
+export type StrictWorkload = z.infer<typeof StrictWorkloadSchema>;
 
 export const INTAKE_FIELDS = [
   "modelId",
