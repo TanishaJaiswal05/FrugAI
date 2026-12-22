@@ -1,4 +1,3 @@
-import { isIP } from "node:net";
 import { LIMITS } from "../guards/limits";
 import { checkRateLimit, rateLimitKey } from "../guards/rateLimit";
 import type { RedisClient } from "../guards/redis";
@@ -8,6 +7,7 @@ import {
   usdToMicroUsd,
   type SpendReservation,
 } from "../guards/spend";
+import { getClientIp, isRecord, readBodyWithLimit } from "../http/request";
 import { usageCostMicroUsd, worstCaseCostMicroUsd } from "./budget";
 import { LlmError, type LlmClient } from "./client";
 import type { IntakePricing } from "./config";
@@ -82,103 +82,11 @@ function bodyTooLarge(): string {
   )} characters or fewer, or use the manual form below.`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * Read the request body while enforcing the byte cap. A declared
- * content-length is only a fast path: chunked or lying requests are capped by
- * the bytes actually read. Returns null when the body exceeds maxBytes.
- */
-async function readBodyWithLimit(
-  request: Request,
-  maxBytes: number,
-): Promise<string | null> {
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        try {
-          await reader.cancel();
-        } catch {
-          // The body is already unusable; the 413 response is what matters.
-        }
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // Already released or cancelled.
-    }
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
-}
-
-function normalizeIp(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const value = raw.trim();
-  if (!value || value.length > 64) return null;
-
-  // IPv4, optionally with a port: 203.0.113.5:51234
-  const ipv4 = /^(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/.exec(value);
-  if (ipv4) return isIP(ipv4[1]) === 4 ? ipv4[1] : null;
-
-  // Bracketed IPv6, optionally with a port: [2001:db8::1]:443
-  const bracketed = /^\[([0-9a-f:]+)\](?::\d+)?$/i.exec(value);
-  if (bracketed) {
-    return isIP(bracketed[1]) === 6 ? bracketed[1].toLowerCase() : null;
-  }
-
-  const bare = value.replace(/^::ffff:/i, "");
-  return isIP(bare) ? bare.toLowerCase() : null;
-}
-
-function firstForwardedIp(header: string | null): string | null {
-  if (!header) return null;
-  const first = header.split(",")[0]?.trim();
-  return normalizeIp(first);
-}
-
-/**
- * Resolve the client IP for rate limiting.
- *
- * On Vercel, `x-vercel-forwarded-for` is set by the platform and survives a
- * proxy in front of Vercel; `x-forwarded-for` is overwritten by Vercel unless
- * the Enterprise trusted-proxy feature is enabled. Prefer
- * `x-vercel-forwarded-for`, then fall back to the first `x-forwarded-for`
- * entry and `x-real-ip`. If none is usable, all such requests share the
- * "unknown" bucket, which is stricter, not looser. Never use this value for
- * authorization.
- */
-export function getClientIp(request: Request): string {
-  return (
-    firstForwardedIp(request.headers.get("x-vercel-forwarded-for")) ??
-    firstForwardedIp(request.headers.get("x-forwarded-for")) ??
-    normalizeIp(request.headers.get("x-real-ip")) ??
-    "unknown"
-  );
-}
-
 export function createIntakeHandler(deps: IntakeDeps) {
   return async function handleIntake(request: Request): Promise<Response> {
-    // Reject an oversized declared body before reading it. 1500 characters
-    // cannot legitimately need more than 16 KiB of JSON.
+    // 1. Reject an oversized declared body before reading it. 1500 characters
+    // cannot legitimately need more than 16 KiB of JSON. The streamed byte
+    // cap covers chunked, missing or understated headers too.
     const declaredHeader = request.headers.get("content-length");
     if (declaredHeader !== null) {
       const declaredLength = Number(declaredHeader);
@@ -187,8 +95,6 @@ export function createIntakeHandler(deps: IntakeDeps) {
       }
     }
 
-    // 1. Read with a hard byte cap (covers chunked/missing/lying headers),
-    // then parse the JSON body.
     let rawBody: string | null;
     try {
       rawBody = await readBodyWithLimit(request, MAX_BODY_BYTES);
@@ -288,3 +194,6 @@ export function createIntakeHandler(deps: IntakeDeps) {
     );
   };
 }
+
+// Re-exported for existing callers/tests; implementation lives in http/request.
+export { getClientIp };

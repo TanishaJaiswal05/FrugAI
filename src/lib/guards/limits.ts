@@ -9,6 +9,8 @@ export const LIMITS = {
   /** Per-IP rate limits. */
   intakePerIpPerHour: 10,
   leadPerIpPerHour: 5,
+  /** Creating shareable report snapshots is cheap but writes to Supabase. */
+  reportPerIpPerHour: 20,
   /**
    * Hard daily spend cap on the LLM key, in USD. Kept well under the $5/day
    * requirement. When reached, /api/intake answers "paused" and the UI
