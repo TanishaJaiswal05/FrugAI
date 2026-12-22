@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
+import { isValidEmail } from "@/lib/leads/schema";
 import { MODELS } from "@/lib/pricing/models";
 import type { WorkloadLine } from "@/lib/types";
 import { validateDraft } from "@/lib/workload/form";
@@ -36,6 +37,63 @@ import { loadStoredDraft } from "@/lib/workload/storage";
 const emptySubscribe = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
+
+type LeadSubmitResult =
+  | { ok: true; emailSent: boolean }
+  | { ok: false; message: string };
+
+async function postJson<T>(url: string, payload: unknown): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    if (!response.ok) {
+      const message =
+        typeof body === "object" &&
+        body !== null &&
+        typeof (body as { message?: unknown }).message === "string"
+          ? (body as { message: string }).message
+          : "Something went wrong. Please try again in a moment.";
+      return { ok: false, message } as unknown as T;
+    }
+    return body as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function submitLead(payload: unknown): Promise<LeadSubmitResult> {
+  try {
+    const result = await postJson<
+      { ok?: boolean; emailSent?: boolean; message?: string }
+    >("/api/leads", payload);
+    if (result && result.ok === true) {
+      return { ok: true, emailSent: Boolean(result.emailSent) };
+    }
+    return {
+      ok: false,
+      message:
+        result?.message ?? "Something went wrong. Please try again in a moment.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message:
+        "We couldn't reach the server. Check your connection and try again.",
+    };
+  }
+}
 
 type LoadedState =
   | { status: "empty" }
@@ -263,11 +321,14 @@ function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
         </dl>
       </section>
 
+      <ShareReportPanel workload={workload} />
+
       {optimization.showMeterlineCta ? (
         <MeterlineCta
           monthlySavingsUsd={optimization.totalSavingsUsd}
           annualUsd={annualUsd}
           committedSavingsUsd={committedSavings}
+          workload={workload}
         />
       ) : null}
 
@@ -277,6 +338,7 @@ function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
           baselineUsd={optimization.baselineMonthlyUsd}
           totalSavingsUsd={optimization.totalSavingsUsd}
           annualUsd={annualUsd}
+          workload={workload}
         />
       ) : null}
 
@@ -432,22 +494,208 @@ function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
   );
 }
 
+function ShareReportPanel({
+  workload,
+}: {
+  workload: { lines: WorkloadLine[] };
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [share, setShare] = useState<{ path: string; url: string } | null>(
+    null,
+  );
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+
+  async function handleCreate() {
+    setPending(true);
+    setError(null);
+    setCopied(false);
+    setCopyError(null);
+    try {
+      const result = await postJson<{
+        ok?: boolean;
+        id?: string;
+        path?: string;
+        message?: string;
+      }>("/api/reports", { workload: { lines: workload.lines } });
+      if (!result || result.ok !== true || !result.path || !result.id) {
+        setError(
+          result?.message ??
+            "We couldn't create the share link just now. Please try again.",
+        );
+        return;
+      }
+      const url = new URL(result.path, window.location.origin).toString();
+      setShare({ path: result.path, url });
+    } catch {
+      setError(
+        "We couldn't reach the server. Check your connection and try again.",
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function handleCopy() {
+    if (!share) return;
+    setCopyError(null);
+    try {
+      await navigator.clipboard.writeText(share.url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setCopyError("Copy didn't work — select the link and copy it manually.");
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="share-heading"
+      className="rounded-3xl border border-line bg-card p-5 shadow-[6px_6px_0_var(--color-line)] sm:p-7"
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="font-mono text-xs font-bold uppercase tracking-[0.16em] text-leaf-dark">
+            Share
+          </p>
+          <h2
+            id="share-heading"
+            className="mt-1 font-display text-2xl font-bold text-forest-deep"
+          >
+            Send this estimate as a read-only link
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">
+            We store only the workload lines — never your email, name or
+            company. Anyone with the link can view the estimate; the numbers
+            are recalculated from current list prices.
+          </p>
+        </div>
+        {!share ? (
+          <button
+            type="button"
+            onClick={handleCreate}
+            disabled={pending}
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-forest px-5 py-2.5 text-base font-bold text-white transition-colors hover:bg-forest-deep disabled:cursor-wait disabled:opacity-60"
+          >
+            {pending ? "Creating…" : "Create share link"}
+            {!pending ? <span aria-hidden="true">→</span> : null}
+          </button>
+        ) : null}
+      </div>
+
+      {error ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-xl border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-danger"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {share ? (
+        <div className="mt-4 rounded-2xl border border-leaf/30 bg-mint/50 p-4">
+          <label
+            htmlFor="share-report-url"
+            className="block text-sm font-semibold text-forest-deep"
+          >
+            Shareable report link
+          </label>
+          <div className="mt-1.5 flex flex-col gap-3 sm:flex-row">
+            <input
+              id="share-report-url"
+              type="url"
+              readOnly
+              value={share.url}
+              onFocus={(event) => event.currentTarget.select()}
+              className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3.5 py-2.5 font-mono text-sm text-ink"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-forest px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-forest-deep sm:flex-none"
+              >
+                {copied ? "Copied" : "Copy link"}
+              </button>
+              <Link
+                href={share.path}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-forest/30 bg-card px-4 py-2.5 text-sm font-bold text-forest-deep transition-colors hover:bg-mint sm:flex-none"
+              >
+                Open report
+              </Link>
+            </div>
+          </div>
+          <p role="status" className="mt-2 text-sm text-leaf-dark">
+            {copied ? "Link copied to your clipboard." : ""}
+          </p>
+          {copyError ? (
+            <p className="mt-2 text-sm font-medium text-danger">{copyError}</p>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function MeterlineCta({
   monthlySavingsUsd,
   annualUsd,
   committedSavingsUsd,
+  workload,
 }: {
   monthlySavingsUsd: number;
   annualUsd: number;
   committedSavingsUsd: number;
+  workload: { lines: WorkloadLine[] };
 }) {
-  const [noted, setNoted] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [company, setCompany] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<{ emailSent: boolean } | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    if (!trimmedName) {
+      setError("Enter your name so Meterline knows who to reply to.");
+      return;
+    }
+    if (!isValidEmail(trimmedEmail)) {
+      setError("Enter a work email like you@company.com.");
+      return;
+    }
+    setError(null);
+    setPending(true);
+    const response = await submitLead({
+      kind: "meterline",
+      name: trimmedName,
+      email: trimmedEmail,
+      company: company.trim() || undefined,
+      message: message.trim() || undefined,
+      workload: { lines: workload.lines },
+    });
+    setPending(false);
+    if (!response.ok) {
+      setError(response.message);
+      return;
+    }
+    setResult({ emailSent: response.emailSent });
+  }
+
   return (
     <section
       aria-labelledby="meterline-heading"
       className="rounded-3xl border-2 border-forest-deep bg-lime p-5 text-forest-deep shadow-[6px_6px_0_var(--color-forest-deep)] sm:p-7"
     >
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <p className="font-mono text-xs font-bold uppercase tracking-[0.16em]">
             Meterline · committed capacity
@@ -465,30 +713,156 @@ function MeterlineCta({
             here, as an assumption rather than a quote. Together with the other
             levers that is about {formatUsd(annualUsd)}/year.
           </p>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-forest-deep">
+            No account needed. Share your details and Meterline can follow up
+            about this workload.
+          </p>
         </div>
         <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
-          <button
-            type="button"
-            onClick={() => setNoted(true)}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest-deep px-6 py-3 text-base font-bold text-white transition-colors hover:bg-forest"
-          >
-            Talk to Meterline
-            <span aria-hidden="true">→</span>
-          </button>
-          <p className="max-w-xs text-xs font-medium leading-relaxed lg:text-right">
-            Placeholder CTA — lead routing isn’t wired in this build.
-          </p>
-          {noted ? (
+          {!open && !result ? (
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest-deep px-6 py-3 text-base font-bold text-white transition-colors hover:bg-forest"
+            >
+              Talk to Meterline
+              <span aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {result ? (
             <p
               role="status"
               className="max-w-xs rounded-lg bg-forest-deep px-3 py-2 text-xs font-medium leading-relaxed text-white lg:text-right"
             >
-              Nothing was sent. In the finished product this would open
-              Meterline’s contact flow.
+              Request saved.{" "}
+              {result.emailSent
+                ? "Check your inbox for a confirmation email."
+                : "We couldn’t send a confirmation email right now, but your request is recorded."}
             </p>
           ) : null}
         </div>
       </div>
+
+      {open && !result ? (
+        <form onSubmit={handleSubmit} noValidate className="mt-5 max-w-2xl">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="meterline-name"
+                className="block text-sm font-semibold text-forest-deep"
+              >
+                Your name
+              </label>
+              <input
+                id="meterline-name"
+                name="name"
+                type="text"
+                required
+                maxLength={100}
+                autoComplete="name"
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (error) setError(null);
+                }}
+                className="mt-1.5 w-full rounded-xl border border-forest-deep/25 bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="meterline-email"
+                className="block text-sm font-semibold text-forest-deep"
+              >
+                Work email
+              </label>
+              <input
+                id="meterline-email"
+                name="email"
+                type="email"
+                required
+                maxLength={254}
+                inputMode="email"
+                autoComplete="email"
+                placeholder="you@company.com"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (error) setError(null);
+                }}
+                className="mt-1.5 w-full rounded-xl border border-forest-deep/25 bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="meterline-company"
+                className="block text-sm font-semibold text-forest-deep"
+              >
+                Company <span className="font-normal">(optional)</span>
+              </label>
+              <input
+                id="meterline-company"
+                name="company"
+                type="text"
+                maxLength={120}
+                autoComplete="organization"
+                value={company}
+                onChange={(event) => setCompany(event.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-forest-deep/25 bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="meterline-message"
+                className="block text-sm font-semibold text-forest-deep"
+              >
+                Anything Meterline should know?{" "}
+                <span className="font-normal">(optional)</span>
+              </label>
+              <textarea
+                id="meterline-message"
+                name="message"
+                rows={3}
+                maxLength={1000}
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-forest-deep/25 bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft"
+              />
+            </div>
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-forest-deep">
+            We store your name, email, company, note and workload lines to
+            follow up on this request.
+          </p>
+          {error ? (
+            <p
+              role="alert"
+              className="mt-3 rounded-xl border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-danger"
+            >
+              {error}
+            </p>
+          ) : null}
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <button
+              type="submit"
+              disabled={pending}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest-deep px-6 py-3 text-base font-bold text-white transition-colors hover:bg-forest disabled:cursor-wait disabled:opacity-60"
+            >
+              {pending ? "Sending…" : "Send request"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setError(null);
+              }}
+              disabled={pending}
+              className="inline-flex min-h-12 items-center justify-center rounded-xl border border-forest-deep/30 bg-transparent px-5 py-3 text-base font-bold text-forest-deep transition-colors hover:bg-mint disabled:opacity-60"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : null}
     </section>
   );
 }
@@ -498,11 +872,13 @@ function HonestyNotice({
   baselineUsd,
   totalSavingsUsd,
   annualUsd,
+  workload,
 }: {
   band: SavingsBand;
   baselineUsd: number;
   totalSavingsUsd: number;
   annualUsd: number;
+  workload: { lines: WorkloadLine[] };
 }) {
   let title: string;
   let body: string;
@@ -540,41 +916,56 @@ function HonestyNotice({
         {body}
       </p>
       <div className="mt-5">
-        <PriceDropSignup />
+        <PriceDropSignup workload={workload} />
       </div>
     </section>
   );
 }
 
-function PriceDropSignup() {
+function PriceDropSignup({
+  workload,
+}: {
+  workload: { lines: WorkloadLine[] };
+}) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [submitted, setSubmitted] = useState<{ emailSent: boolean } | null>(
+    null,
+  );
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    if (!isValidEmail(trimmed)) {
       setError("Enter an email address like you@company.com.");
-      setSubmitted(false);
+      setSubmitted(null);
       return;
     }
     setError(null);
-    setSubmitted(true);
+    setPending(true);
+    const response = await submitLead({
+      kind: "price_drop",
+      email: trimmed,
+      workload: { lines: workload.lines },
+    });
+    setPending(false);
+    if (!response.ok) {
+      setError(response.message);
+      return;
+    }
+    setSubmitted({ emailSent: response.emailSent });
   }
 
   return (
     <div className="rounded-2xl border border-line bg-card p-5 shadow-[4px_4px_0_var(--color-line)]">
       <h3 className="font-display text-xl font-bold text-forest-deep">
-        Tell me when prices drop for my stack
+        Save this workload for a price-drop check
       </h3>
       <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft">
-        One email when a cheaper qualifying model or price cut appears for this
-        workload.{" "}
-        <span className="font-semibold text-ink">
-          Placeholder only — email signup is not wired up in this build, and
-          nothing you type is sent or stored.
-        </span>
+        We store your email and these workload lines so we can follow up if a
+        cheaper qualifying model or price cut appears. Automated alerts are not
+        live yet — you’ll get one confirmation email for this saved request.
       </p>
       <form onSubmit={handleSubmit} noValidate className="mt-4">
         <label
@@ -591,13 +982,14 @@ function PriceDropSignup() {
             inputMode="email"
             autoComplete="email"
             placeholder="you@company.com"
+            maxLength={254}
             value={email}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "price-drop-email-error" : undefined}
             onChange={(event) => {
               setEmail(event.target.value);
               if (error) setError(null);
-              if (submitted) setSubmitted(false);
+              if (submitted) setSubmitted(null);
             }}
             className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft ${
               error ? "border-danger bg-danger-bg/50" : "border-line"
@@ -605,14 +997,16 @@ function PriceDropSignup() {
           />
           <button
             type="submit"
-            className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl bg-forest px-5 py-2.5 text-base font-bold text-white transition-colors hover:bg-forest-deep"
+            disabled={pending}
+            className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl bg-forest px-5 py-2.5 text-base font-bold text-white transition-colors hover:bg-forest-deep disabled:cursor-wait disabled:opacity-60"
           >
-            Notify me
+            {pending ? "Saving…" : "Save request"}
           </button>
         </div>
         {error ? (
           <p
             id="price-drop-email-error"
+            role="alert"
             className="mt-2 text-sm font-medium text-danger"
           >
             {error}
@@ -623,8 +1017,9 @@ function PriceDropSignup() {
             role="status"
             className="mt-3 rounded-xl bg-mint px-3.5 py-2.5 text-sm font-medium text-leaf-dark"
           >
-            Placeholder only: email capture isn’t wired in this build. Nothing
-            was sent or saved.
+            {submitted.emailSent
+              ? "Request saved. Check your inbox for a confirmation email."
+              : "Request saved. We couldn’t send a confirmation email right now, but your request is recorded."}
           </p>
         ) : null}
       </form>
