@@ -1,10 +1,11 @@
 # Tests
 
 Run all: `npm test` (Vitest). CI runs lint, type-check and tests on every push to `main`.
-No test makes a real network call: the LLM client is either mocked at the
-`LlmClient` interface or given a fake `fetch`, and Redis is
+No test makes a real network call: the LLM, Supabase and Resend clients are
+either mocked at their interfaces or given a fake `fetch`, Redis is
 `tests/helpers/fakeRedis.ts` (in-memory, commands queued one at a time like
-Redis's single-threaded command loop).
+Redis's single-threaded command loop), and lead/report stores are in-memory
+fakes.
 
 | File | Covers |
 |---|---|
@@ -23,8 +24,15 @@ Redis's single-threaded command loop).
 | `tests/workload/form.test.ts` | Drafts validated with the shared Zod schemas: default and all examples valid; percent inputs convert to 0..1 shares; inline errors for blank, non-integer, out-of-range and over-long inputs; unknown/wrong-provider models and bad enums rejected; 1–10 line limit and duplicate ids; first-invalid-field helper for focus |
 | `tests/workload/storage.test.ts` | Versioned localStorage envelope round-trip; corrupted, missing, outdated, stale-model, provider-mismatch and duplicate-id data fall back to null; in-progress drafts with blank fields still restore; SSR guard returns null and blocked reads/writes fail quietly |
 | `tests/workload/report.test.ts` | Hand-checked default report ($900 -> $177.27, lever sum equals total); deterministic routing/downgrade/keep reasons and recommended changes; top-3 model options with price, tier and trade-off text; lever chart text alternative; honesty bands at $1/$50/$1,000; assumption lines include 20% committed, 70/30 routing, cache write share, check date and exclusions; USD/date/tier formatting |
+| `tests/leads/handler.test.ts` | `POST /api/leads` with fake Redis/store/email: price-drop lead stores engine-computed savings and emails confirmation; Meterline lead stores fields, escapes HTML and links the shared report; Resend failure keeps the saved lead with `emailSent: false`; missing email config still saves; Supabase missing/error returns 503 and sends no email; rate limit after 5 leads per IP and Redis fail-closed; extra/invalid fields and client-supplied savings rejected; 16 KiB cap and malformed JSON; `x-vercel-forwarded-for` bucket priority |
+| `tests/leads/email.test.ts` | HTML escaping; price-drop confirmation subject, summary, root link and truthful "automated alerts are not live yet" disclaimer; Meterline confirmation with note, company, shared link and 20% committed assumption; untrusted fields escaped in HTML |
+| `tests/reports/handler.test.ts` | `POST /api/reports`: stores only the validated workload under a UUID and returns its path; rejects unknown models, extra keys and oversized bodies; rate limit after 20 per IP; fail-closed without Redis/storage; invalid generated id refused |
+| `tests/reports/public.test.ts` | Public report projection whitelists id/workload/createdAt even when a row carries email/company/name; rejects invalid ids, unknown models and extra workload keys; loader returns not_found for malformed ids without touching storage, unavailable when unconfigured or on storage errors, and rejects malformed rows |
+| `tests/reports/proxy.test.ts` | Report proxy rewrites malformed ids to a 404 `/_not-found` without loading storage; rewrites missing reports to a 404; lets existing and unavailable reports pass through to the page |
+| `tests/supabase/client.test.ts` | Supabase config parsing (trim, trailing slash, missing key, HTTPS-only except localhost); REST inserts for reports and leads carry service-role headers, snake_case columns and omitted optionals; report fetch selects only public columns; empty result returns null; malformed rows/HTTP errors become generic `SupabaseError` without leaking key or response body; abort maps to a timeout error |
+| `tests/email/resend.test.ts` | Resend config parsing and sender validation (display name, missing values, CRLF rejection); single-recipient POST payload/auth header; generic error without key or recipient; malformed response rejected; timeout abort |
 
-**Current suite:** 15 files, 131 tests (22 engine, 28 Day 3 workload form/storage/report, 81 Day 4 guards + intake validation, prompt, client, config, budget, review and handler). `npm run build` is run manually here; CI runs lint, type-check and tests.
+**Current suite:** 22 files, 171 tests (22 engine, 28 Day 3 workload form/storage/report, 81 Day 4 guards + intake validation, prompt, client, config, budget, review and handler, 40 Day 5 lead/report handlers, email templates, Supabase/Resend clients, public report projection and proxy). `npm run build` is run manually here; CI runs lint, type-check and tests.
 
 **Fake Redis caveat:** `tests/helpers/fakeRedis.ts` re-implements the three Lua
 scripts (`RESERVE_SCRIPT`, `RECONCILE_SCRIPT`, `RATE_LIMIT_SCRIPT`) in JS with
@@ -35,8 +43,13 @@ round trip against a real Upstash database before deploying.
 
 **Not covered by automated tests (VERIFY BY HAND):** the intake model's real
 output quality against the prompt (including the "GPT-4-class" example),
-provider JSON-mode compatibility, the actual HTTP round trip to the LLM and
-Upstash, the browser review/confirm flow, and the deployed Vercel function
-timeout vs the 15 s LLM timeout.
+provider JSON-mode compatibility, the actual HTTP round trip to the LLM,
+Upstash, Supabase and Resend, the browser review/confirm and share/lead flows,
+and the deployed Vercel function timeout vs the 15 s LLM timeout. Also verify
+by hand: running `supabase/schema.sql` on a new project (tables, constraints,
+RLS with no public policies, service-role grants), a real insert/fetch round
+trip, Resend sender/domain verification and deliverability, the proxy + page
+404/200 behaviour against a real Supabase row, and OG/Twitter card previews on
+the deployed URL.
 
 <!-- Minimum 8 tests: at least 5 on the cost engine (one MUST prove levers aren't double-counted) and at least 2 on LLM-output validation. Add each new test file here. -->

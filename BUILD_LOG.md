@@ -94,12 +94,28 @@
 - Day 5: Supabase lead capture, Resend email, share URL `/report/[id]` and the OG image.
 - Run the real Upstash/LLM smoke tests and fill the prompt iteration history.
 
-## Day 5 — YYYY-MM-DD
+## Day 5 — 2026-12-22
+<!-- Hours and personal reflection still need your own edit (not inferred). -->
 **Hours worked:** X
-**Shipped today:** ...
-**Learned:** ...
-**Stuck on:** ...
-**Tomorrow:** ...
+**Shipped today:**
+- Made 6 commits:
+  1. `refactor(http): share request helpers and add lead/report rate limits` — extracted the 16 KiB streamed body cap and client-IP resolution from the intake handler, and added `LIMITS.leadPerIpPerHour` (5) and `LIMITS.reportPerIpPerHour` (20).
+  2. `feat(storage): add Supabase REST and Resend HTTP clients` — server-only fetch clients with 5 s timeouts, generic errors and injectable construction; strict network workload schema rejecting unknown models/extra keys/duplicate line ids; shared lead/email validation, site URL helper and Resend confirmation templates.
+  3. `feat(api): add guarded POST /api/leads and /api/reports` — 16 KiB body cap, per-IP Redis limits that fail closed, strict Zod schemas, Supabase persistence that fails closed, server-side savings recomputation, best-effort confirmation email after a lead is saved, and UUID share paths.
+  4. `feat(share): add public report page, 404 proxy check and dynamic OG images` — read-only `/report/[id]` server page recomputed with current list prices, `toPublicReport` whitelist, Proxy existence/syntax check for real 404s, custom not-found page, root OG image and savings-specific dynamic report OG image with generic fallback, metadata on the root layout and report page.
+  5. `feat(results): wire share link, Meterline lead form and price-drop request form` — working ShareReportPanel (copy/open), real Meterline CTA submission and price-drop save form with honest success/error states; copy states that shares store workload lines only, numbers recalculate from current prices, and automated price-drop alerts are not live yet.
+  6. `docs: add Supabase schema, env setup and Day 5 documentation` — `supabase/schema.sql` (tables, constraints, indexes, RLS enabled with no public policies, service-role grants), `.env.example`, README setup/decisions, ARCHITECTURE Day 5 flow/bounds/stack rationale, TESTS.md.
+- Verification: lint (0 errors, 4 unrelated tooling warnings), type-check, 171 tests across 22 files and production build pass. Production-server smoke checks: root and report OG routes return 200 `image/png`; a seeded valid report renders computed savings without leaking extra contact fields from the row; malformed and missing report ids return HTTP 404 through Proxy; home/report metadata includes `og:image` and `twitter:image`; `/api/leads` and `/api/reports` return 503 when Redis/Supabase config is blank.
+**Learned:**
+- With Cache Components, Next.js sends a 200 shell before a request-time `notFound()` runs, even inside a fully awaited page. A real 404 for invalid or missing share links needs a Proxy check before the page streams; the page still keeps a `notFound()` fallback for the rare deletion race.
+- A minimal injectable REST client plus fake `fetch` and in-memory stores kept Supabase/Resend tests network-free without adding dependencies, while `supabase/schema.sql` makes the RLS/privacy boundary reviewable.
+- Copy has to match shipped capability: price-drop capture stores a request and sends one confirmation, but no automated monitoring job exists, so the UI and email explicitly say automated alerts are not live yet.
+**Stuck on:**
+- Real Supabase/Resend/Upstash round trips are still unverified by hand, including running `schema.sql` on a fresh project, RLS/grants behaviour, Resend sender/domain verification and deliverability, and the existing Upstash Lua scripts.
+- Automated price-drop monitoring/alert dispatch and a token-based unsubscribe flow are not implemented; removal currently relies on replies to `EMAIL_FROM`.
+- The Production smoke test used a local fake PostgREST server rather than the real Supabase project.
+**Tomorrow:**
+- Day 6: deploy to Vercel with real env vars, run live lead/share/email smoke tests, add screenshots and the deployed URL, and finish the retro and entrepreneurial docs.
 
 ## Day 6 — YYYY-MM-DD
 **Hours worked:** X
@@ -120,7 +136,7 @@
 - Meterline CTA is shown when modelled savings are at least $1,000/month. Under $50/month triggers an honest small-savings notice; under $1/month is reported as already efficient.
 - Long-context surcharges, priority/regional uplifts, DeepSeek off-peak pricing, and cache storage fees are excluded because they are not uniformly published.
 - The cost engine is pure deterministic arithmetic; no AI is used in estimates. Day 4 added plain-English LLM intake that only structures the description; the form and results page still work fully with AI off, paused or unconfigured.
-- Workload drafts stay in browser localStorage only. Meterline lead routing and price-drop email capture are placeholders that send and store nothing.
+- Workload drafts stay in browser localStorage only. Submitting a Meterline request or price-drop request sends the workload and contact fields to `/api/leads`, where they are stored in Supabase `leads`. Sharing a report sends only the workload lines to `/api/reports` and stores them in Supabase `reports`.
 - Intake model prices are operator-supplied in env (`LLM_*_USD_PER_MTOK`) with an official source URL and check date. AI intake stays off until all four pricing env vars are set; the daily cap is only as accurate as those verified prices.
 - The daily LLM cap is a code constant ($3), global across visitors, and resets at 00:00 UTC. It is not env-configurable, so it cannot be raised accidentally from a dashboard.
 - Spend is reserved at worst case (UTF-8 byte length + 32 framing tokens for input, plus 800 output tokens) before the call and reconciled to reported usage afterwards. If reported usage exceeds the reservation, the full actual cost is recorded and the counter may exceed the cap (blocking further calls); failed calls keep their reservation.
@@ -132,3 +148,10 @@
 - The user's description is sent only to the configured LLM provider and is not logged or stored. Confirmed workload lines persist in localStorage like manual entries.
 - The 15s LLM timeout plus 2s Redis timeout assume the deployment allows a function duration of at least ~17s; this still needs checking on the Vercel plan.
 - Intake tests use a fake Redis and fake fetch; the Lua scripts and live provider behaviour are verified by hand, not in CI.
+- Supabase/Resend schema and clients are implemented over REST per `supabase/schema.sql`, which an operator must run once in a new Supabase project. RLS is enabled on `reports` and `leads` with no policies; `anon` and `authenticated` are revoked, while the server-side service role gets only the needed select/insert grants. The service role key must never be exposed to the browser.
+- Shared reports are addressed by unguessable UUID v4 links but are not access-controlled: anyone with the link can read the stored workload. There is no expiry, deletion, moderation or takedown flow yet. `reports` stores only `id`, `workload` and `created_at` (no contact fields); `toPublicReport` whitelists those fields and drops extra columns. A lead may reference a `report_id`, but a report never references a lead.
+- Public share pages recompute the deterministic engine with the current model price list and tiers instead of storing frozen numbers, so a shared estimate can change when prices or tiers are updated. The copy states that numbers are recalculated from current list prices. Because Cache Components streams a 200 shell, `src/proxy.ts` checks the UUID format and stored row before streaming so malformed or missing links return a real 404; this adds one Supabase read per share page on top of the page/metadata read.
+- Lead savings are recomputed on the server from the strict workload using `buildWorkloadReport`; client-submitted savings fields are rejected as unexpected keys. Lead kinds are `meterline` and `price_drop`. Request bodies are capped at 16 KiB (413), validation failures return 400, and per-IP fixed-window limits are 5/hour for leads and 20/hour for reports (429), failing closed with 503 when Redis or Supabase is missing or errors. The earlier caveats about `x-vercel-forwarded-for`, proxy trust and fixed-window bursts also apply to these endpoints.
+- Postgres writes report failures as generic 503s; Supabase/Resend calls time out at 5 s and never log or return provider bodies or keys. A lead is persisted before any email is sent, so a Resend failure (or missing Resend config) still returns 201 with `emailSent: false`; the UI tells the visitor whether the confirmation email was sent rather than asking them to resubmit and create a duplicate.
+- Price-drop capture currently stores the email and workload and sends one confirmation email; no scheduled price-monitoring job or automated alert dispatch exists, and the UI/email say so. Removal currently relies on the recipient replying to `EMAIL_FROM`, so the configured sender must accept replies; there is no automated unsubscribe token/link yet. Meterline follow-up is manual from the stored leads; there is no notification to the operator beyond checking Supabase.
+- Supabase, Resend and report/proxy tests use fake stores, fake fetch and a fake Redis. The real schema/RLS, live Supabase/Resend calls, email deliverability, and deployed Vercel proxy/runtime behaviour are VERIFY BY HAND, not covered in CI.

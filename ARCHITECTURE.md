@@ -17,11 +17,14 @@ flowchart LR
   R -->|confirm| E[Cost engine: deterministic]
   F --> E
   E --> P[Results page]
-  P --> S[(Supabase: reports, leads)]
-  P --> M[Resend email]
-  S --> O[/report/id + OG image/]
+  P -->|POST /api/reports| R1[Guard: 16 KiB cap, 20/IP/h Redis limit, strict workload schema]
+  P -->|POST /api/leads| L1[Guard: 16 KiB cap, 5/IP/h Redis limit, strict lead schema, server recompute]
+  R1 --> S[(Supabase Postgres: reports, leads; RLS, server-only service role)]
+  L1 --> S
+  L1 --> M[Resend confirmation email, best effort after save]
+  S --> O[/report/[id] page + dynamic OG image/]
+  O --> X[src/proxy.ts existence check: real 404 for bad or missing ids]
 ```
-<!-- TODO: refine as you build. Day 5 adds leads, email, share URL and OG image. -->
 
 ## Data flow: plain-English input to final report
 
@@ -90,8 +93,117 @@ flowchart LR
     the typed description stays in the textarea, and focus moves to the manual
     form (`#manual-workload-form`), which is fully functional with AI off.
 
+## Day 5 data flow: leads, share links and email
+
+Both POST endpoints reuse `src/lib/http/request.ts`: the streamed 16 KiB body
+cap (declared `content-length` fast path plus actual bytes read) and
+`getClientIp`, which prefers Vercel's `x-vercel-forwarded-for`, then the first
+`x-forwarded-for` entry, then `x-real-ip`, then one shared `unknown` bucket.
+Both rate limits are fixed-window counters in Upstash Redis and **fail closed**
+when Redis is missing or errors.
+
+| Endpoint | Body cap | Per-IP limit | Storage | Email |
+|---|---|---|---|---|
+| `POST /api/reports` | 16 KiB | 20/hour, scope `report` | Supabase `reports`, required | none |
+| `POST /api/leads` | 16 KiB | 5/hour, scope `lead` | Supabase `leads`, required | Resend confirmation, best effort after the row is saved |
+
+### `POST /api/reports` and `/report/[id]`
+
+1. **Guard.** Parse JSON within 16 KiB (400 malformed, 413 too large), apply the
+   `report` rate limit (429, or 503 when Redis is unavailable), then validate
+   with strict `ReportRequestSchema`: `{ workload: { lines } }` only. Unknown
+   keys, bad enums, unknown model ids, duplicate line ids and empty or
+   over-limit workloads are rejected with 400.
+2. **Store only the workload.** Generate a UUID v4 (re-validated before use) and
+   insert `{ id, workload }` into `reports` through PostgREST with the service
+   role key and a 5 s timeout. No email, name, company or message field exists
+   in the request schema or the `reports` table. Storage failure returns a
+   generic 503.
+3. **Respond.** `201 { ok: true, id, path: "/report/<id>" }`. The client builds
+   the absolute URL from `window.location.origin`, shows the link, and offers
+   copy/open actions.
+4. **Resolve a public link.** `src/proxy.ts` matches `/report/:id` (not the OG
+   image route). It rejects malformed ids and ids with no stored row by
+   rewriting to `/_not-found` with HTTP 404; if Supabase is unconfigured or
+   unreachable it passes through so the page can show an honest unavailable
+   state. The check lives in Proxy because Cache Components sends a 200 shell
+   before a request-time `notFound()` can run. The page also calls `notFound()`
+   as a race fallback.
+5. **Project and render.** `loadPublicReport` checks the UUID shape before any
+   network call, asks Supabase for only `id,workload,created_at`, and passes
+   the row through `toPublicReport`, which whitelists fields and validates the
+   workload with `StrictWorkloadSchema`. Extra columns such as contact details
+   would be dropped. `PublicReportView` re-runs the deterministic engine from
+   the stored workload using the current price list rather than a frozen
+   numeric snapshot, and the page says so. Missing/unavailable metadata and
+   pages are marked `noindex`.
+6. **OG image.** `src/app/opengraph-image.tsx` prerenders a static 1200×630
+   card; `src/app/report/[id]/opengraph-image.tsx` generates a savings-specific
+   card via `next/og` for a valid report and a generic fallback card for an
+   invalid, missing or unavailable one. Images use inline styles only.
+
+### `POST /api/leads`
+
+1. **Guard and validate.** Same 16 KiB body cap and rate limit (scope `lead`,
+   5/hour), then strict `LeadRequestSchema`: `kind` (`meterline` or
+   `price_drop`), a trimmed email validated by the shared `isValidEmail`,
+   optional name/company/message/reportId (UUID), and a strict workload.
+   Unexpected fields are rejected, so a client cannot inject savings numbers.
+2. **Recompute then store.** If Supabase is not configured, return 503 before
+   any write. Recompute the estimate from the validated workload with
+   `buildWorkloadReport` and store the server-derived baseline, optimized and
+   monthly savings alongside the lead in `leads` (insert only; fail closed on
+   error).
+3. **Email after save.** If Resend is configured (`RESEND_API_KEY` and a
+   plausible `EMAIL_FROM`), build a fixed-copy confirmation using the
+   server-computed summary, a link to the shared report or estimator, and
+   HTML-escaped user fields, then send it with a 5 s timeout. A Resend failure
+   or missing config leaves the saved lead intact and returns
+   `201 { ok: true, emailSent: false }`; the UI states whether the confirmation
+   email was sent. The app never logs or returns provider error bodies or keys.
+
+### Privacy boundary and failure contract
+
+- `reports` holds only `id`, `workload` and `created_at`. `leads` holds contact
+  fields and may reference a `report_id`; a report never references a lead.
+  `supabase/schema.sql` enables RLS on both tables with no policies, revokes
+  `anon` and `authenticated`, and grants only the needed operations to
+  `service_role`. Only server code uses the service role key.
+- `POST /api/leads`: 400 validation / 413 body cap / 429 rate limit / 503
+  Redis or Supabase missing or failing. A saved lead always returns 201, with
+  `emailSent` reflecting the email result.
+- `POST /api/reports`: 400 validation / 413 body cap / 429 rate limit / 503
+  Redis or Supabase missing or failing.
+- `/report/[id]`: 404 through Proxy for malformed or missing ids; a valid id
+  when Supabase is missing/unreachable renders the unavailable message with a
+  link to the estimator rather than crashing. The OG image route always
+  returns a PNG fallback.
+
 ## Why this stack
-<!-- TODO: Next.js + TypeScript, Supabase, Upstash, Resend, Zod. Justify each. -->
+
+- **Next.js App Router + TypeScript strict.** Server Components render the
+  read-only public report without shipping storage credentials or contact data
+  to the browser; Route Handlers keep the API contracts and guards on the
+  server, and `next/og` generates OG/Twitter cards from the same code and price
+  data as the page. TypeScript strict keeps the engine, schemas and API
+  boundaries typed end to end.
+- **Zod.** The same strict schemas validate the manual form, intake output,
+  stored rows, request bodies and workload snapshots, rejecting unknown keys
+  instead of silently stripping them. Shared limits (`LIMITS`) and labels keep
+  client and server behaviour aligned.
+- **Supabase Postgres.** Leads and share payloads are small relational rows
+  with a clear privacy split and a SQL schema that can be reviewed and locked
+  down with RLS. Calling PostgREST with `fetch` avoids a client dependency and
+  keeps tests network-free; no Supabase client library ships to the browser.
+- **Upstash Redis.** Serverless-friendly HTTP Redis provides atomic Lua scripts
+  for the daily LLM budget cap and fixed-window per-IP rate limits without
+  keeping a connection pool open in a function.
+- **Resend.** A single transactional confirmation email needs one HTTP call;
+  wrapping it behind an injectable `EmailClient` keeps provider secrets on the
+  server and makes success/failure explicit (`emailSent`).
+- **Vercel.** Matches the Next.js runtime, supplies
+  `x-vercel-forwarded-for` for trustworthy rate-limit buckets, and hosts the
+  dynamic OG image and Route Handlers without separate infrastructure.
 
 ## How LLM cost and latency are bounded
 
@@ -179,4 +291,25 @@ applies). Both are recorded in `BUILD_LOG.md` assumptions.
   budget takes the same paused path.
 
 ## What changes at 10,000 reports a day
-<!-- TODO -->
+
+Ten thousand reports a day is about 0.12 writes/second on average, comfortably
+within one small Postgres instance; each public read is an indexed UUID point
+lookup. The pressure points are elsewhere:
+
+- **Storage and retention.** Workload JSON accumulates indefinitely because no
+  deletion, expiry or retention job exists yet. Add a retention/takedown path
+  and monitor database size before volume grows.
+- **Duplicate reads and OG rendering.** A valid share view reads Supabase in
+  Proxy and again for the page/metadata loads (wrapped in React `cache()` to
+  dedupe within a render scope), and generates a `next/og` PNG per request. At
+  high volume, cache the existence/report lookup (keyed by id, invalidated on
+  price-list changes) and serve OG images through a CDN/cache layer instead of
+  rendering every request.
+- **Abuse and quotas.** The fixed-window IP limits (20 reports/hour, 5
+  leads/hour) and 16 KiB cap still allow roughly 2× across a window boundary.
+  Add bot protection or a captcha on lead creation if spam appears, track 429
+  rates, and watch Supabase and Vercel function quotas.
+- **Price-list changes.** Because shared reports recompute with current prices,
+  a price or tier update changes every shared link at once. That is intentional
+  and keeps old links honest, but a price change should be announced in the
+  assumption copy and verified against `PRICING_SOURCES.md` before deploy.
