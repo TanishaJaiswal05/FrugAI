@@ -33,12 +33,16 @@ flowchart LR
    `{ description: string }`. Nothing else is sent: no identifiers, no
    prices, no cost fields.
 3. **Guards, in this order** (`src/lib/intake/handler.ts`):
-   1. Reject a body over 16 KiB before parsing it; parse JSON; reject a
+   1. Reject a body over 16 KiB before parsing it when `content-length`
+      declares it, and enforce the same 16 KiB cap on the bytes actually read
+      (covering chunked, missing or understated headers). Parse JSON; reject a
       missing, empty, whitespace-only or non-string `description` (400).
    2. Per-IP rate limit in Redis, 10 calls per hour (`LIMITS.intakePerIpPerHour`).
-      The IP is the first `x-forwarded-for` entry, validated with `node:net`;
-      missing or malformed values share one `unknown` bucket. Redis missing or
-      erroring means **fail closed** (503).
+      The IP is the first `x-vercel-forwarded-for` entry when present (set by
+      Vercel and preserved behind a proxy in front of Vercel), then the first
+      `x-forwarded-for` entry, then `x-real-ip`; values are validated with
+      `node:net`. Missing or malformed values share one `unknown` bucket. Redis
+      missing or erroring means **fail closed** (503).
    3. Reject descriptions over 1,500 characters (413). The text is never
       truncated silently.
    4. Check that the LLM, its verified pricing and Redis are configured. If
@@ -54,8 +58,10 @@ flowchart LR
    ever logged. Prices are never sent.
 5. **Reconcile.** If the provider reports `usage`, the reservation is replaced
    by the actual cost (input tokens × input price + output tokens × output
-   price) in the same micro-USD counter. Reconciliation can only refund down to
-   the reservation; if usage is missing or the call failed, the worst-case
+   price) in the same micro-USD counter. If actual usage exceeds the
+   reservation, the full actual cost is charged too (the counter may go over
+   the cap, which blocks further calls), so real provider spend is never
+   under-counted. If usage is missing or the call failed, the worst-case
    reservation stays counted.
 6. **Validate and post-process.** `parseIntakeOutput` strips optional code
    fences, parses JSON and validates with `IntakeResponseSchema`. Then
@@ -110,22 +116,25 @@ leaves a window where many concurrent requests all pass the check and then all
 spend. The route reserves the *worst case* first, inside one atomic Lua script:
 
 ```text
-estimate input tokens  = ceil((system prompt chars + user chars) / 3) + 16
+estimate input tokens  = UTF-8 byte length of (system prompt + user text) + 32
 reserve (micro-USD)    = ceil(est_input_tokens * input_price_per_Mtok
                             + maxOutputTokens  * output_price_per_Mtok)
 cap                    = 3 * 1,000,000 micro-USD
 allow only if spent + reserve <= cap, then INCRBY spent and SET reservation
 ```
 
-- Dividing characters by 3 deliberately overestimates tokens for English
-  (~4 chars/token), so the reservation is a ceiling, not a guess.
+- Byte-level BPE tokenizers cannot emit more tokens than there are UTF-8 bytes
+  in the text, so the byte-length estimate covers English, code, dense
+  non-English scripts and emoji. It deliberately over-reserves for plain
+  English (roughly 3–4×) so the reservation is a ceiling, not an average.
 - Micro-USD integers avoid floating-point drift and make the maths auditable:
   tokens × price-per-million-tokens is exactly the cost in micro-USD.
-- Reservations are reconciled to reported usage afterwards. Because the
-  reconcile script clamps actual to the reservation, a mis-estimate cannot push
-  the day over the cap. A crashed request leaves its reservation counted until
-  the reservation key expires; the daily counter itself lives 48 hours and is
-  keyed by UTC date, so a new day starts at zero.
+- Reservations are reconciled to reported usage afterwards. If reported usage
+  exceeds the reservation, the difference is charged too; the counter can then
+  exceed the cap, which blocks all further reservations rather than hiding real
+  spend. A crashed request leaves its reservation counted until the reservation
+  key expires; the daily counter itself lives 48 hours and is keyed by UTC
+  date, so a new day starts at zero.
 - Concurrent requests are serialised by Redis executing each script atomically,
   so they cannot jointly overshoot. The cap is global across all visitors, not
   per visitor.
@@ -133,7 +142,10 @@ allow only if spent + reserve <= cap, then INCRBY spent and SET reservation
   cannot raise it.
 - The cap is only as accurate as the per-token prices in env. Those must be
   copied from the provider's official pricing page with its URL and check date;
-  until all four values are present, AI intake stays off.
+  until all four values are present (and the URL is HTTPS with a real calendar
+  date), AI intake stays off. A provider-side hard budget limit is still the
+  recommended backstop against misconfigured prices or provider billing quirks
+  (for example `max_tokens` being ignored).
 
 **Latency.** A request makes at most one Redis command for the rate limit, one
 for the reservation, one LLM call (capped at 15 s) and optionally one reconcile
@@ -142,10 +154,12 @@ form is rendered on the same page and never waits on any of this.
 
 **What is not bounded.** The rate limiter is a fixed window, so a burst across
 a window boundary can reach roughly 2× the hourly limit. That is acceptable
-because the daily cap is the hard financial guard. The route also assumes the
-platform overwrites `x-forwarded-for`; if the app is exposed without a trusted
-proxy, clients could spoof the header and get fresh rate-limit buckets (the
-daily cap still applies). Both are recorded in `BUILD_LOG.md` assumptions.
+because the daily cap is the hard financial guard. On Vercel,
+`x-vercel-forwarded-for` is preferred because the platform sets it and it
+survives a proxy placed in front of Vercel; `x-forwarded-for` is only a
+fallback, and outside Vercel the deployment must supply its own trusted proxy
+or clients could spoof it for fresh rate-limit buckets (the daily cap still
+applies). Both are recorded in `BUILD_LOG.md` assumptions.
 
 ### What happens when the cap is hit
 

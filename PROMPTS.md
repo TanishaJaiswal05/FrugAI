@@ -118,10 +118,10 @@ mismatch is a clean fallback to the manual form.
 | `batchableShare` | number | 0 – 1 (clamped) | yes |
 | `inferred` | string[] | subset of the eight field names above | no (may be `[]`) |
 
-`lines` must contain 1–10 entries. Extra keys in the JSON are stripped by Zod,
-not rejected. An unknown enum value, an unknown `inferred` name, a negative
-number or a share outside 0–1 fails validation and falls back to the manual
-form.
+`lines` must contain 1–10 entries. Unexpected extra keys (on the response or on a
+line) are rejected by the strict Zod schemas, as are an unknown enum value, an
+unknown `inferred` name, a negative number or a share outside 0–1; any of these
+fails validation and falls back to the manual form.
 
 ### What happens after the model answers (deterministic code)
 

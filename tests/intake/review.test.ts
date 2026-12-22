@@ -96,6 +96,12 @@ describe("intake review mapping", () => {
     expect(missingReviewFields(line).length).toBeGreaterThan(0);
   });
 
+  it("flags an empty label as needing input once the user clears it", () => {
+    expect(missingReviewFields({ ...completeLine, label: "   " })).toEqual([
+      "label",
+    ]);
+  });
+
   it("namespaces review DOM ids so they cannot collide with the manual form", () => {
     expect(reviewFieldDomId("review-1", "modelId")).toBe(
       "intake-field-review-1-modelId",

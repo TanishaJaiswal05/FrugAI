@@ -96,7 +96,6 @@ export class FakeRedis implements RedisClient {
 
       let actual = Number(args[0]);
       if (!Number.isFinite(actual) || actual < 0) actual = 0;
-      if (actual > reserved) actual = reserved;
 
       const delta = actual - reserved;
       if (delta !== 0) {

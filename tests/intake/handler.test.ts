@@ -146,6 +146,29 @@ describe("POST /api/intake", () => {
     );
   });
 
+  it("records reported usage above the reservation and blocks the next call", async () => {
+    const mock = makeLlm(() => ({
+      text: VALID_OUTPUT,
+      usage: { inputTokens: 10_000_000, outputTokens: 10_000_000 },
+    }));
+    const { deps, redis } = setup({ llm: mock.llm });
+    const handler = createIntakeHandler(deps);
+
+    const first = await handler(makeRequest({ description: "Support bot." }));
+    expect(first.status).toBe(200);
+    // 10M * $0.30/1M + 10M * $1.20/1M = $15 = 15,000,000 micro-USD.
+    expect(redis.spendMicroUsd(DATE)).toBe(15_000_000);
+
+    const second = await handler(makeRequest({ description: "Support bot." }));
+    expect(second.status).toBe(503);
+    expect(await failureBody(second)).toMatchObject({
+      ok: false,
+      fallback: "manual",
+      paused: true,
+    });
+    expect(mock.requests).toHaveLength(1);
+  });
+
   it("falls back to manual on an LLM timeout and keeps the reservation", async () => {
     const mock = makeLlm(() => {
       throw new LlmError("timeout");
@@ -341,6 +364,28 @@ describe("POST /api/intake", () => {
     expect(mock.requests).toHaveLength(0);
   });
 
+  it("caps the actual bytes read even when content-length is missing or lies", async () => {
+    const mock = makeLlm(() => ({ text: VALID_OUTPUT, usage: null }));
+    const { deps } = setup({ llm: mock.llm });
+    const handler = createIntakeHandler(deps);
+    const bigBody = JSON.stringify({ description: "a".repeat(20_000) });
+
+    // No content-length header: `makeRequest` does not set one.
+    const missingHeader = await handler(makeRequest(bigBody));
+    expect(missingHeader.status).toBe(413);
+    expect(await failureBody(missingHeader)).toMatchObject({
+      ok: false,
+      fallback: "manual",
+    });
+
+    // Header understates the real size; the streamed byte cap catches it.
+    const lyingHeader = await handler(
+      makeRequest(bigBody, { "content-length": "10" }),
+    );
+    expect(lyingHeader.status).toBe(413);
+    expect(mock.requests).toHaveLength(0);
+  });
+
   it("rejects a missing, empty or non-string description", async () => {
     const { deps } = setup();
     const handler = createIntakeHandler(deps);
@@ -418,6 +463,18 @@ describe("client IP derivation", () => {
     expect(
       getClientIp(requestWith({ "x-forwarded-for": "[2001:db8::1]:443" })),
     ).toBe("2001:db8::1");
+  });
+
+  it("prefers the platform-trusted x-vercel-forwarded-for header", () => {
+    expect(
+      getClientIp(
+        requestWith({
+          "x-vercel-forwarded-for": "198.51.100.7",
+          "x-forwarded-for": "203.0.113.5",
+          "x-real-ip": "203.0.113.6",
+        }),
+      ),
+    ).toBe("198.51.100.7");
   });
 
   it("falls back to x-real-ip, then to a shared unknown bucket", () => {

@@ -30,6 +30,23 @@ export interface IntakeConfig {
   pricing: IntakePricing;
 }
 
+function isHttpsUrl(raw: string): boolean {
+  try {
+    return new URL(raw).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/** Accept only a real calendar date in YYYY-MM-DD form. */
+function isIsoDate(raw: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const date = new Date(`${raw}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === raw
+  );
+}
+
 const DEFAULT_BASE_URL = "https://api.openai.com/v1";
 
 function positiveNumber(raw: string | undefined): number | null {
@@ -66,7 +83,8 @@ export function readIntakeConfig(env: Env = process.env): IntakeConfig | null {
   const checkedOn = env.LLM_PRICING_CHECKED_ON?.trim() ?? "";
 
   if (inputPerMTok === null || outputPerMTok === null) return null;
-  if (!sourceUrl || !/^\d{4}-\d{2}-\d{2}$/.test(checkedOn)) return null;
+  if (!sourceUrl || !isHttpsUrl(sourceUrl)) return null;
+  if (!isIsoDate(checkedOn)) return null;
 
   const responseFormat: ResponseFormat =
     env.LLM_RESPONSE_FORMAT?.trim() === "none" ? "none" : "json_object";

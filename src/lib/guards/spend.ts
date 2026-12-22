@@ -12,8 +12,9 @@ import type { RedisClient } from "./redis";
  *   1. reserve() atomically checks `spent + worstCase <= cap` and increments
  *      the counter before the LLM is called. If the check fails, no call.
  *   2. reconcile() replaces the reservation with the provider-reported usage.
- *      It can only refund: actual is clamped to the reservation, so a wrong
- *      token estimate can never push the day over the cap.
+ *      It records the full actual cost even when that exceeds the reservation;
+ *      the counter may then sit above the cap, which blocks further calls
+ *      rather than silently under-counting real provider spend.
  *   3. If the process dies between 1 and 2, the reservation key expires and
  *      the spend counter keeps the worst-case amount. Conservative by design.
  *
@@ -54,9 +55,6 @@ end
 local actual = tonumber(ARGV[1])
 if actual == nil or actual < 0 then
   actual = 0
-end
-if actual > reserved then
-  actual = reserved
 end
 local delta = actual - reserved
 if delta ~= 0 then
@@ -119,8 +117,10 @@ export async function reserveSpend(
 
 /**
  * Replace a reservation with the actual reported cost. Idempotent: the
- * reservation key is deleted, so a second call is a no-op. The actual cost is
- * clamped to the reservation, so the cap cannot be breached by a bad estimate.
+ * reservation key is deleted, so a second call is a no-op. If actual usage
+ * exceeds the reservation the difference is charged too, so a bad estimate
+ * cannot leave real provider spend uncounted; the resulting counter may exceed
+ * the cap, which blocks all further reservations for the day.
  */
 export async function reconcileSpend(
   redis: RedisClient,

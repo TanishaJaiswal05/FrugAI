@@ -59,6 +59,24 @@ describe("intake config", () => {
     ).toBeNull();
   });
 
+  it("rejects an official pricing source that is not HTTPS and impossible dates", () => {
+    expect(
+      readIntakeConfig({
+        ...COMPLETE_ENV,
+        LLM_PRICING_SOURCE_URL: "http://example.com/pricing",
+      }),
+    ).toBeNull();
+    expect(
+      readIntakeConfig({
+        ...COMPLETE_ENV,
+        LLM_PRICING_SOURCE_URL: "not a url",
+      }),
+    ).toBeNull();
+    expect(
+      readIntakeConfig({ ...COMPLETE_ENV, LLM_PRICING_CHECKED_ON: "2026-02-30" }),
+    ).toBeNull();
+  });
+
   it("requires HTTPS for remote hosts but allows a local model server", () => {
     expect(
       readIntakeConfig({ ...COMPLETE_ENV, LLM_BASE_URL: "http://api.example.com/v1" }),

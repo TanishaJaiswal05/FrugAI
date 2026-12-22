@@ -98,6 +98,7 @@ export function providerForReviewLine(line: ReviewLine): Provider {
  */
 export function missingReviewFields(line: ReviewLine): ReviewField[] {
   const missing: ReviewField[] = [];
+  if (!line.label.trim()) missing.push("label");
   if (!line.modelId) missing.push("modelId");
   if (!line.requestsPerMonth.trim()) missing.push("requestsPerMonth");
   if (!line.avgInputTokens.trim()) missing.push("avgInputTokens");

@@ -71,16 +71,17 @@
 **Hours worked:** 2.5
 **Shipped today:**
 - Made 6 commits:
-  1. `feat(guards): add Upstash REST client, rate limiter and atomic spend cap` — server-only Upstash REST client (no new dependency), 10/IP/hour fixed-window limiter, and a $3/day cap that reserves worst-case micro-USD atomically in Lua before the call and reconciles down to reported usage.
+  1. `feat(guards): add Upstash REST client, rate limiter and atomic spend cap` — server-only Upstash REST client (no new dependency), 10/IP/hour fixed-window limiter, and a $3/day cap that reserves worst-case micro-USD atomically in Lua before the call and reconciles to reported usage (recording overages rather than clamping them).
   2. `feat(intake): add injectable OpenAI-compatible LLM client and pricing config` — env-configured base URL/key/model, JSON mode (switchable off), temperature 0, 800 max output tokens and a 15s `AbortController` timeout. AI stays off until verified per-token prices, an official source URL and a check date are set.
   3. `feat(intake): add guarded extraction prompt and deterministic post-processing` — schema-shaped prompt with enum and model lists generated from code, null-over-guess rules, `inferred` tracking and injection handling. Model names resolve to known ids in code (unknown → null) and numbers clamp to engine limits.
   4. `feat(api): implement guarded POST /api/intake with manual fallback` — ordered pipeline (parse → rate limit → length → reserve → call → validate), fail-closed on Redis/config errors, failure contract `{ ok:false, fallback:"manual", message }` preserved.
   5. `feat(intake): add review-and-confirm UI for extracted workloads` — character counter, loading/error/paused states, editable review with "Inferred" and "Needs input" badges, and focus management. Costs are calculated only after confirm, then the existing persistence and results page take over.
   6. `docs: document intake prompt, LLM bounds, env vars and decisions` — PROMPTS.md, ARCHITECTURE.md bounds/data flow, TESTS.md, README decisions and .env.example.
-- Lint (0 errors), type-check, 123 tests across 14 files and the production build pass. `/api/intake` builds as a dynamic route.
+- Audit hardening: strict Zod schemas reject extra LLM fields; input budget is estimated from UTF-8 bytes + 32 framing tokens and reconciliation records full reported usage; request body cap is enforced on streamed bytes (not only `content-length`); `x-vercel-forwarded-for` is preferred for per-IP buckets; client request has a 25s abort timeout; pricing source URL and check date are validated.
+- Lint (0 errors, 4 unrelated tooling warnings), type-check, 131 tests across 15 files and the production build pass after audit hardening. `/api/intake` builds as a dynamic route.
 **Learned:**
 - Next.js 16 with Cache Components rejects route segment `runtime` config; the default runtime is already Node, so removing the export was the fix.
-- Reserving before the call prevents concurrent overspend, and clamping reconciliation to the reservation means a bad token estimate cannot breach the cap. The trade-off is conservative accounting for failed calls.
+- Reserving before the call prevents concurrent overspend, and using UTF-8 byte length as a conservative token estimate plus recording full reported usage on reconciliation keeps real provider spend from being hidden. The trade-off is conservative accounting for failed calls and earlier pausing for plain-English input.
 - Fail-closed guards make Redis a hard dependency for AI, but keep the manual form and results page fully usable — the right trade for a hard spend ceiling.
 - Schema-valid LLM output is not the same as trustworthy output; deterministic post-processing is still required.
 - A small REST client avoided a new dependency, but the Lua scripts now need a real-Upstash smoke test because the test fake re-implements them.
@@ -122,11 +123,12 @@
 - Workload drafts stay in browser localStorage only. Meterline lead routing and price-drop email capture are placeholders that send and store nothing.
 - Intake model prices are operator-supplied in env (`LLM_*_USD_PER_MTOK`) with an official source URL and check date. AI intake stays off until all four pricing env vars are set; the daily cap is only as accurate as those verified prices.
 - The daily LLM cap is a code constant ($3), global across visitors, and resets at 00:00 UTC. It is not env-configurable, so it cannot be raised accidentally from a dashboard.
-- Spend is reserved at worst case (estimated input tokens + 800 output tokens) before the call and reconciled down to reported usage afterwards. Reconciliation is clamped to the reservation, and failed calls keep their reservation.
+- Spend is reserved at worst case (UTF-8 byte length + 32 framing tokens for input, plus 800 output tokens) before the call and reconciled to reported usage afterwards. If reported usage exceeds the reservation, the full actual cost is recorded and the counter may exceed the cap (blocking further calls); failed calls keep their reservation.
 - Intake fails closed: missing Redis, Redis errors, missing LLM config or unverified pricing all return the manual fallback and never call the LLM.
-- `x-forwarded-for` is trusted because Vercel overwrites it; malformed or missing IPs share an `unknown` rate-limit bucket. A fixed window can allow up to ~2× the hourly limit across a boundary; the daily cap is the hard guard.
-- The intake provider is assumed OpenAI-compatible (`/chat/completions`, `max_tokens`, optional `response_format`). `LLM_RESPONSE_FORMAT=none` covers providers without JSON mode.
-- LLM output is untrusted: Zod validates it, then deterministic code resolves model names (unknown → null), clamps numbers and shares, and filters `inferred`. The user reviews and confirms before any cost is calculated.
+- Per-IP rate limiting prefers Vercel's `x-vercel-forwarded-for` (platform-set and preserved behind a proxy in front of Vercel), then falls back to the first `x-forwarded-for` entry and `x-real-ip`; malformed or missing IPs share an `unknown` rate-limit bucket. A fixed window can allow up to ~2× the hourly limit across a boundary; the daily cap is the hard guard. Outside Vercel, the deployment must supply a trusted proxy.
+- Request bodies are capped at 16 KiB by declared `content-length` where present and by actual streamed bytes read (covering chunked, missing or lying headers). Oversized bodies return 413 manual fallback before parsing or rate limiting.
+- LLM output is validated with strict Zod schemas (unexpected keys are rejected, not stripped); deterministic code then resolves model names (unknown → null), clamps numbers and shares, and filters `inferred`. The user reviews and confirms before any cost is calculated.
+- Pricing env vars require an HTTPS `LLM_PRICING_SOURCE_URL` and a real `YYYY-MM-DD` check date; otherwise AI intake stays off.
 - The user's description is sent only to the configured LLM provider and is not logged or stored. Confirmed workload lines persist in localStorage like manual entries.
 - The 15s LLM timeout plus 2s Redis timeout assume the deployment allows a function duration of at least ~17s; this still needs checking on the Vercel plan.
 - Intake tests use a fake Redis and fake fetch; the Lua scripts and live provider behaviour are verified by hand, not in CI.

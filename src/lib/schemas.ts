@@ -58,7 +58,7 @@ export type IntakeField = (typeof INTAKE_FIELDS)[number];
  * not know every field, so nulls are allowed and `inferred` lists the fields
  * it guessed rather than read from the text. The user reviews before any maths.
  */
-export const IntakeLineSchema = z.object({
+export const IntakeLineSchema = z.strictObject({
   // Looser than the final schema: the LLM may return a long label, and
   // postProcessIntake() truncates it to WORKLOAD_LIMITS.label.maxLength.
   // Rejecting the whole answer over a long label would be a needless fallback.
@@ -78,7 +78,7 @@ export const IntakeLineSchema = z.object({
   inferred: z.array(z.enum(INTAKE_FIELDS)),
 });
 
-export const IntakeResponseSchema = z.object({
+export const IntakeResponseSchema = z.strictObject({
   lines: z
     .array(IntakeLineSchema)
     .min(WORKLOAD_LIMITS.lines.min)

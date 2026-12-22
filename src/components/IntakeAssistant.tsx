@@ -55,6 +55,8 @@ const GENERIC_ERROR =
   "We couldn't use the AI answer this time. The manual form below works the same way.";
 const GENERIC_PAUSED =
   "AI intake is paused right now. The manual form below works the same way.";
+/** Client-side backstop if the server/network never answers. */
+const INTAKE_REQUEST_TIMEOUT_MS = 25_000;
 
 const FIELD_ORDER: ReviewField[] = [
   "label",
@@ -269,11 +271,17 @@ export default function IntakeAssistant({
     setErrors({});
     setLines([]);
 
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(),
+      INTAKE_REQUEST_TIMEOUT_MS,
+    );
     try {
       const response = await fetch("/api/intake", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ description: trimmed }),
+        signal: controller.signal,
       });
       const payload: unknown = await response.json().catch(() => null);
 
@@ -303,8 +311,14 @@ export default function IntakeAssistant({
       setPhase("review");
     } catch {
       setPhase("error");
-      setMessage(GENERIC_ERROR);
+      setMessage(
+        controller.signal.aborted
+          ? "The AI took too long to answer. The manual form below works the same way."
+          : GENERIC_ERROR,
+      );
       focusManualForm();
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -452,7 +466,7 @@ export default function IntakeAssistant({
             }`}
             onChange={(event) => {
               setDescription(event.target.value);
-              if (phase === "error") {
+              if (phase === "error" || phase === "paused") {
                 setPhase("idle");
                 setMessage(null);
               }

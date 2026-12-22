@@ -71,17 +71,21 @@ describe("intake output validation", () => {
     expect(result).toMatchObject({ ok: false, reason: "schema_mismatch" });
   });
 
-  it("strips unexpected extra fields instead of failing the whole answer", () => {
+  it("rejects unexpected extra fields instead of silently accepting them", () => {
     const withExtra = {
       ...validLine,
       surprise: "ignore this",
       cost: 12.34,
     };
-    const result = parseIntakeOutput(JSON.stringify({ lines: [withExtra] }));
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect("surprise" in result.data.lines[0]).toBe(false);
-    expect("cost" in result.data.lines[0]).toBe(false);
+    const lineExtra = parseIntakeOutput(
+      JSON.stringify({ lines: [withExtra] }),
+    );
+    const responseExtra = parseIntakeOutput(
+      JSON.stringify({ lines: [validLine], note: "extra" }),
+    );
+
+    expect(lineExtra).toMatchObject({ ok: false, reason: "schema_mismatch" });
+    expect(responseExtra).toMatchObject({ ok: false, reason: "schema_mismatch" });
   });
 
   it("rejects an inferred entry that is not a real field name", () => {

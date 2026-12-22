@@ -11,12 +11,17 @@ import type { IntakePricing } from "./config";
  */
 
 /**
- * Deliberately conservative: English averages roughly 4 characters per token,
- * so dividing by 3 overestimates input tokens. The extra 16 covers chat
- * message framing.
+ * Conservative worst-case input estimate.
+ *
+ * Byte-level BPE tokenizers never emit more tokens than there are UTF-8 bytes
+ * in the text, so using the UTF-8 byte length (plus chat framing) covers
+ * English, code, dense/non-English scripts and emoji without relying on a
+ * chars-per-token average. The estimate can over-reserve for plain English;
+ * that only pauses AI intake earlier, never under-counts spend.
  */
 export function estimateInputTokens(system: string, user: string): number {
-  return Math.ceil((system.length + user.length) / 3) + 16;
+  const bytes = new TextEncoder().encode(system + user).byteLength;
+  return bytes + 32;
 }
 
 /** Worst-case cost of one call: estimated input plus the full output cap. */

@@ -63,7 +63,7 @@ describe("daily spend cap", () => {
     expect(redis.has(reservationKey(DATE, "reservation-1"))).toBe(false);
   });
 
-  it("never refunds above the reservation, even if the provider reports more", async () => {
+  it("records actual usage above the reservation so real spend is never under-counted", async () => {
     const redis = new FakeRedis();
     const reservation = await reserveSpend(redis, options());
     if (!reservation) throw new Error("expected a reservation");
@@ -74,7 +74,13 @@ describe("daily spend cap", () => {
       actualMicroUsd: 99_999,
     });
 
-    expect(redis.spendMicroUsd(DATE)).toBe(1_000);
+    expect(redis.spendMicroUsd(DATE)).toBe(99_999);
+    // The counter is now above the cap, so the next reservation is refused.
+    const next = await reserveSpend(
+      redis,
+      options({ id: "after-overage", amountMicroUsd: 1, capMicroUsd: 5_000 }),
+    );
+    expect(next).toBeNull();
   });
 
   it("is idempotent: a second reconcile does nothing", async () => {
