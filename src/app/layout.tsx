@@ -1,10 +1,29 @@
 import type { Metadata } from "next";
+import { readSiteUrl } from "@/lib/site";
 import "./globals.css";
 
+const siteUrl = readSiteUrl();
+const title = "FrugAI: find out how much your LLM bill can shrink";
+const description =
+  "Describe your LLM workload and get an instant, sourced estimate of cheaper models, caching, batch and routing savings.";
+
 export const metadata: Metadata = {
-  title: "FrugAI: find out how much your LLM bill can shrink",
-  description:
-    "Describe your LLM workload and get an instant, sourced estimate of cheaper models, caching, batch and routing savings.",
+  metadataBase: new URL(siteUrl),
+  title,
+  description,
+  applicationName: "FrugAI",
+  openGraph: {
+    type: "website",
+    siteName: "FrugAI",
+    title,
+    description,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+  },
 };
 
 export default function RootLayout({
