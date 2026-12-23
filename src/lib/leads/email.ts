@@ -17,7 +17,8 @@ export interface LeadEmailInput {
   message?: string;
   summary: LeadEmailSummary;
   siteUrl: string;
-  reportId?: string;
+  /** Public report id; every lead email links to /report/<id>. */
+  reportId: string;
 }
 
 export interface LeadEmailContent {
@@ -36,9 +37,9 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function reportUrl(siteUrl: string, reportId?: string): string {
+function reportUrl(siteUrl: string, reportId: string): string {
   const base = siteUrl.replace(/\/+$/, "");
-  return reportId ? `${base}/report/${encodeURIComponent(reportId)}` : `${base}/`;
+  return `${base}/report/${encodeURIComponent(reportId)}`;
 }
 
 function summaryLine(summary: LeadEmailSummary): string {
@@ -57,9 +58,7 @@ export function buildLeadEmail(input: LeadEmailInput): LeadEmailContent {
 
   if (input.kind === "price_drop") {
     const subject = "Price-drop check saved for your FrugAI workload";
-    const linkLead = input.reportId
-      ? "Your shared estimate (prices can change)"
-      : "Price this workload again";
+    const linkLead = "Your shared estimate (prices can change)";
     const text = [
       greeting,
       "",
@@ -83,7 +82,7 @@ export function buildLeadEmail(input: LeadEmailInput): LeadEmailContent {
   const subject = "Your FrugAI estimate and Meterline follow-up";
   const committedPct = Math.round(COMMITTED_DISCOUNT * 100);
   const assumptionNote = `Committed-capacity pricing is a modelled assumption (${committedPct}% off the bill remaining after the other levers), not a provider quote. Meterline will confirm real terms directly.`;
-  const linkLead = input.reportId ? "shared estimate" : "FrugAI estimator";
+  const linkLead = "shared estimate";
   const text = [
     greeting,
     "",

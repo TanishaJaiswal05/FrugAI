@@ -20,6 +20,7 @@ function defaultWorkload(): StrictWorkload {
 class FakeStore implements SupabaseStore {
   leads: LeadInsert[] = [];
   reports: { id: string; workload: StrictWorkload }[] = [];
+  calls: string[] = [];
   failNext = false;
 
   async insertLead(lead: LeadInsert): Promise<void> {
@@ -27,6 +28,7 @@ class FakeStore implements SupabaseStore {
       this.failNext = false;
       throw new Error("store unavailable");
     }
+    this.calls.push("lead");
     this.leads.push(lead);
   }
 
@@ -38,6 +40,7 @@ class FakeStore implements SupabaseStore {
       this.failNext = false;
       throw new Error("store unavailable");
     }
+    this.calls.push("report");
     this.reports.push(report);
   }
 
@@ -69,6 +72,7 @@ function setup(overrides: Partial<LeadDeps> = {}) {
     store,
     email,
     siteUrl: "https://frugai.example",
+    newId: () => REPORT_ID,
     ...overrides,
   };
   return { deps, redis, store, email };
@@ -92,7 +96,7 @@ function makeRequest(
 const REPORT_ID = "11111111-1111-4111-8111-111111111111";
 
 describe("POST /api/leads", () => {
-  it("stores a price-drop lead with engine-computed savings and sends a confirmation email", async () => {
+  it("creates a public report before saving a lead with an engine-computed confirmation email", async () => {
     const { deps, store, email, redis } = setup();
     const response = await createLeadHandler(deps)(
       makeRequest({
@@ -106,6 +110,10 @@ describe("POST /api/leads", () => {
     expect(await response.json()).toEqual({ ok: true, emailSent: true });
 
     const expected = buildWorkloadReport(defaultWorkload()).optimization;
+    expect(store.calls).toEqual(["report", "lead"]);
+    expect(store.reports).toEqual([
+      { id: REPORT_ID, workload: defaultWorkload() },
+    ]);
     expect(store.leads).toHaveLength(1);
     expect(store.leads[0]).toMatchObject({
       kind: "price_drop",
@@ -114,13 +122,19 @@ describe("POST /api/leads", () => {
       baselineMonthlyUsd: expected.baselineMonthlyUsd,
       optimizedMonthlyUsd: expected.optimizedMonthlyUsd,
       monthlySavingsUsd: expected.totalSavingsUsd,
+      reportId: REPORT_ID,
     });
 
     expect(email.messages).toHaveLength(1);
     expect(email.messages[0].to).toBe("user@example.com");
     expect(email.messages[0].subject).toContain("Price-drop check");
     expect(email.messages[0].text).toContain("$900.00");
-    expect(email.messages[0].html).toContain("https://frugai.example/");
+    expect(email.messages[0].text).toContain(
+      `https://frugai.example/report/${REPORT_ID}`,
+    );
+    expect(email.messages[0].html).toContain(
+      `https://frugai.example/report/${REPORT_ID}`,
+    );
 
     const rateKeys = redis.calls
       .map((call) => call.keys[0])
@@ -146,6 +160,9 @@ describe("POST /api/leads", () => {
 
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ ok: true, emailSent: true });
+    // An existing shared report id is reused, not duplicated.
+    expect(store.reports).toHaveLength(0);
+    expect(store.calls).toEqual(["lead"]);
     expect(store.leads[0]).toMatchObject({
       kind: "meterline",
       name: "<script>alert(1)</script>",
@@ -342,6 +359,35 @@ describe("POST /api/leads", () => {
       expect(store.leads).toHaveLength(0);
       expect(email.messages).toHaveLength(0);
     }
+  });
+
+  it("fails closed without saving a lead when report creation fails or gets an invalid id", async () => {
+    const failing = setup();
+    failing.store.failNext = true;
+    const failedReport = await createLeadHandler(failing.deps)(
+      makeRequest({
+        kind: "price_drop",
+        email: "user@example.com",
+        workload: defaultWorkload(),
+      }),
+    );
+    expect(failedReport.status).toBe(503);
+    expect(failing.store.reports).toHaveLength(0);
+    expect(failing.store.leads).toHaveLength(0);
+    expect(failing.email.messages).toHaveLength(0);
+
+    const badId = setup({ newId: () => "not-a-uuid" });
+    const invalidId = await createLeadHandler(badId.deps)(
+      makeRequest({
+        kind: "price_drop",
+        email: "user@example.com",
+        workload: defaultWorkload(),
+      }),
+    );
+    expect(invalidId.status).toBe(503);
+    expect(badId.store.reports).toHaveLength(0);
+    expect(badId.store.leads).toHaveLength(0);
+    expect(badId.email.messages).toHaveLength(0);
   });
 
   it("enforces the 16 KiB body cap and rejects malformed JSON", async () => {

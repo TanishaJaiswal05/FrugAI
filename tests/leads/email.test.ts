@@ -17,9 +17,11 @@ describe("lead email templates", () => {
     );
   });
 
-  it("builds a price-drop confirmation with the summary and root link", () => {
+  it("builds a price-drop confirmation with the summary and report link", () => {
+    const reportId = "55555555-5555-4555-8555-555555555555";
     const email = buildLeadEmail({
       kind: "price_drop",
+      reportId,
       summary: SUMMARY,
       siteUrl: `${SITE}/`,
     });
@@ -31,8 +33,9 @@ describe("lead email templates", () => {
     expect(email.text).toContain("$900.00/month → $177.27/month");
     expect(email.text).toContain("$722.73/month, $8,672.76/year");
     expect(email.text).toContain("Automated alerts are not live yet");
-    expect(email.text).toContain(`${SITE}/`);
-    expect(email.html).toContain("Price this workload again");
+    expect(email.text).toContain(`${SITE}/report/${reportId}`);
+    expect(email.html).toContain(`${SITE}/report/${reportId}`);
+    expect(email.html).toContain("Your shared estimate (prices can change)");
     expect(email.html).not.toContain("undefined");
   });
 
@@ -65,6 +68,7 @@ describe("lead email templates", () => {
       name: `<script>alert("x")</script>`,
       company: "A & B",
       message: "<img src=x onerror=alert(1)>",
+      reportId: "66666666-6666-4666-8666-666666666666",
       summary: SUMMARY,
       siteUrl: SITE,
     });

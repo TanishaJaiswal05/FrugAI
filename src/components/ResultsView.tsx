@@ -221,6 +221,7 @@ function InvalidState({ errorCount }: { errorCount: number }) {
 }
 
 function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
+  const [reportId, setReportId] = useState<string | null>(null);
   const report = useMemo(() => buildWorkloadReport(workload), [workload]);
   const assumptions = useMemo(() => assumptionLines(), []);
   const { optimization, lines } = report;
@@ -326,7 +327,10 @@ function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
         </dl>
       </section>
 
-      <ShareReportPanel workload={workload} />
+      <ShareReportPanel
+        workload={workload}
+        onReportCreated={(id) => setReportId(id)}
+      />
 
       {optimization.showMeterlineCta ? (
         <MeterlineCta
@@ -334,6 +338,7 @@ function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
           annualUsd={annualUsd}
           committedSavingsUsd={committedSavings}
           workload={workload}
+          reportId={reportId ?? undefined}
         />
       ) : null}
 
@@ -344,6 +349,7 @@ function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
           totalSavingsUsd={optimization.totalSavingsUsd}
           annualUsd={annualUsd}
           workload={workload}
+          reportId={reportId ?? undefined}
         />
       ) : null}
 
@@ -501,8 +507,10 @@ function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
 
 function ShareReportPanel({
   workload,
+  onReportCreated,
 }: {
   workload: { lines: WorkloadLine[] };
+  onReportCreated: (id: string) => void;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -533,6 +541,7 @@ function ShareReportPanel({
       }
       const url = new URL(result.path, window.location.origin).toString();
       setShare({ path: result.path, url });
+      onReportCreated(result.id);
     } catch {
       setError(
         "We couldn't reach the server. Check your connection and try again.",
@@ -650,11 +659,13 @@ function MeterlineCta({
   annualUsd,
   committedSavingsUsd,
   workload,
+  reportId,
 }: {
   monthlySavingsUsd: number;
   annualUsd: number;
   committedSavingsUsd: number;
   workload: { lines: WorkloadLine[] };
+  reportId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -689,6 +700,7 @@ function MeterlineCta({
       role: role.trim() || undefined,
       monthlyLlmSpendBand: spendBand || undefined,
       message: message.trim() || undefined,
+      reportId,
       workload: { lines: workload.lines },
     });
     setPending(false);
@@ -926,12 +938,14 @@ function HonestyNotice({
   totalSavingsUsd,
   annualUsd,
   workload,
+  reportId,
 }: {
   band: SavingsBand;
   baselineUsd: number;
   totalSavingsUsd: number;
   annualUsd: number;
   workload: { lines: WorkloadLine[] };
+  reportId?: string;
 }) {
   let title: string;
   let body: string;
@@ -969,7 +983,7 @@ function HonestyNotice({
         {body}
       </p>
       <div className="mt-5">
-        <PriceDropSignup workload={workload} />
+        <PriceDropSignup workload={workload} reportId={reportId} />
       </div>
     </section>
   );
@@ -977,8 +991,10 @@ function HonestyNotice({
 
 function PriceDropSignup({
   workload,
+  reportId,
 }: {
   workload: { lines: WorkloadLine[] };
+  reportId?: string;
 }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -1000,6 +1016,7 @@ function PriceDropSignup({
     const response = await submitLead({
       kind: "price_drop",
       email: trimmed,
+      reportId,
       workload: { lines: workload.lines },
     });
     setPending(false);

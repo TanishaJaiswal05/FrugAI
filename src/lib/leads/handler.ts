@@ -109,6 +109,7 @@ export interface LeadDeps {
   store: SupabaseStore | null;
   email: EmailClient | null;
   siteUrl?: string;
+  newId?: () => string;
 }
 
 export function createLeadHandler(deps: LeadDeps) {
@@ -132,6 +133,27 @@ export function createLeadHandler(deps: LeadDeps) {
       lineCount: lead.workload.lines.length,
     };
 
+    // Every confirmation email links to /report/<id>. If the client already
+    // created a share link, reuse that id; otherwise create the public report
+    // before saving the lead so the link always resolves and the foreign key
+    // exists.
+    let reportId = lead.reportId;
+    if (!reportId) {
+      const candidate = deps.newId?.() ?? globalThis.crypto.randomUUID();
+      if (!isValidReportId(candidate)) {
+        return failure(503, MESSAGES.saveFailed);
+      }
+      try {
+        await deps.store.insertReport({
+          id: candidate,
+          workload: lead.workload,
+        });
+      } catch {
+        return failure(503, MESSAGES.saveFailed);
+      }
+      reportId = candidate;
+    }
+
     try {
       await deps.store.insertLead({
         kind: lead.kind,
@@ -145,7 +167,7 @@ export function createLeadHandler(deps: LeadDeps) {
         baselineMonthlyUsd: summary.baselineMonthlyUsd,
         optimizedMonthlyUsd: summary.optimizedMonthlyUsd,
         monthlySavingsUsd: summary.totalSavingsUsd,
-        reportId: lead.reportId,
+        reportId,
       });
     } catch {
       return failure(503, MESSAGES.saveFailed);
@@ -161,7 +183,7 @@ export function createLeadHandler(deps: LeadDeps) {
           message: lead.message,
           summary,
           siteUrl: deps.siteUrl ?? "http://localhost:3000",
-          reportId: lead.reportId,
+          reportId,
         });
         await deps.email.send({
           to: lead.email,
