@@ -55,9 +55,8 @@ flowchart LR
       503 `paused: true` without calling the LLM.
 4. **LLM call.** `src/lib/intake/client.ts` sends the system prompt (from
    `prompt.ts`) and the delimited description to an OpenAI-compatible
-   `/chat/completions` endpoint with `temperature: 0`,
-   `max_tokens: LIMITS.maxOutputTokens` (800), JSON mode where supported, and a
-   15-second `AbortController` timeout. Neither the key nor the user's text is
+   `/chat/completions` endpoint with an 800-token output cap
+   (`LIMITS.maxOutputTokens`), JSON mode where supported, and a 15-second `AbortController` timeout. Neither the key nor the user's text is
    ever logged. Prices are never sent.
 5. **Reconcile.** If the provider reports `usage`, the reservation is replaced
    by the actual cost (input tokens × input price + output tokens × output
@@ -229,8 +228,8 @@ Nothing here depends on the LLM behaving.
 | Input length | 1,500 characters (`maxIntakeChars`) | Route, after rate limit | 413, manual fallback; never truncated |
 | Request body size | 16 KiB | Route, before JSON parse | 413, manual fallback |
 | Per-IP rate limit | 10 per hour (`intakePerIpPerHour`) | Redis Lua, fixed window | 429, manual fallback |
-| Max output tokens | 800 (`maxOutputTokens`) | `max_tokens` in the request | Provider stops generating |
-| Temperature | 0 | Request body | Less variance, shorter effective output |
+| Max output tokens | 800 (`maxOutputTokens`) | `max_completion_tokens` on the OpenAI API, `max_tokens` elsewhere | Provider stops generating |
+| Reasoning / temperature | `reasoning_effort: "none"` on the OpenAI API; `temperature: 0` elsewhere | Request body | Hidden reasoning cannot use up the output cap |
 | LLM timeout | 15 s (`llmTimeoutMs`) | `AbortController` in the client | 504, manual fallback; reservation kept |
 | Intake route duration | 30 s (`maxDuration`) | `src/app/api/intake/route.ts` | Leaves 15 s after the LLM timeout for the fallback response to finish |
 | Redis timeout | 2 s | `AbortSignal.timeout` in the REST client | Treated as Redis down; fail closed |
@@ -272,7 +271,7 @@ allow only if spent + reserve <= cap, then INCRBY spent and SET reservation
   until all four values are present (and the URL is HTTPS with a real calendar
   date), AI intake stays off. A provider-side hard budget limit is still the
   recommended backstop against misconfigured prices or provider billing quirks
-  (for example `max_tokens` being ignored).
+  (for example the output cap being ignored).
 
 **Latency.** A request makes at most one Redis command for the rate limit, one
 for the reservation, one LLM call (capped at 15 s) and optionally one reconcile

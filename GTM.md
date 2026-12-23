@@ -28,9 +28,9 @@ Goal: **100 completed reports**, not signups.
 
 These are targets, not results:
 
-- **200+ completed reports** in seven days; under 50 means positioning or distribution is wrong.
+- **40+ completed reports** in seven days, matching the week 1 launch target above; under 15 means positioning or distribution is wrong.
 - **30%+ share or save rate** (share link created or email saved) — evidence the report is worth keeping.
-- **10+ reports showing over $1,000/month in savings** — enough to test the Meterline call offer.
+- **8+ reports showing over $1,000/month in savings** — enough to test the Meterline call offer.
 - **25%+ of those high-savings users** book a call or leave their email.
 - **3+ users agree to a 10-minute follow-up conversation** so the roadmap is informed by real workflows.
 - **AI intake fallback under 10%** and no spend-cap breach; the manual form carries any failure cleanly.

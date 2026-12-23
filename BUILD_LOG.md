@@ -117,22 +117,32 @@
 **Tomorrow:**
 - Day 6: deploy to Vercel with real env vars, run live lead/share/email smoke tests, add screenshots and the deployed URL, and finish the retro and entrepreneurial docs.
 
-## Day 6 — YYYY-MM-DD
+## Day 6 — 2026-12-23
 **Hours worked:** X
-**Shipped today:** ...
-**Learned:** ...
-**Stuck on:** ...
-**Tomorrow:** ...
+**Shipped today:**
+- Engine fixes: batch savings use the uncached cost when caching is skipped, top-three options follow the same caching and batch rules, and the 20% committed discount applies to any positive remaining bill.
+- Leads and sharing: optional role and monthly spend band, confirmation emails that always link to a `/report/<id>` page, and quality-tier badges on public reports.
+- Pre-submission audit with Claude Code, which found and fixed: model choice based on list price before caching (it could recommend a switch that cost more than keeping the current model with caching), link previews pointing at `localhost` on the live site, and an intake request that let hidden reasoning tokens use up the output cap.
+- Re-checked prices against the official pages and added Claude Opus 5.6 and Sonnet 5.6 (21 models).
+- Wrote GTM, unit economics, metrics and landing copy; aligned the README, architecture and test docs.
+**Learned:**
+- Comparing models on list price is not enough: once caching is applied, the cheapest list price is often not the cheapest bill.
+- A deployment can look healthy while its link previews and AI calls are broken, so the live URL needs its own check.
+**Stuck on:**
+- Live AI intake returns the manual fallback because the OpenAI account has no credits, so the prompt has not been tested against a real model yet.
+**Tomorrow:**
+- Submit, then watch the first real reports.
 
 ## Assumptions
 <!-- No questions allowed during the week: write each assumption you made here. -->
 - Lever order is downgrade → routing → caching → batch → committed, and each step is costed on the post-previous-step workload so savings are marginal and sum to total. A lever saving less than $0.01/month is skipped.
 - Routing sends 70% of a line to the cheapest eligible model up to one quality tier more permissive than its gate and keeps 30% on the current model. Routing is an alternative to a full downgrade, not stacked with it; whichever blended cost is lower wins, and the one-tier quality relaxation needs product confirmation.
 - Cache writes are assumed to be 10% of cacheable tokens (90% reads) at ten or more requests per month. Below that, the write share rises to `1 / requests` so at least one cache write per request is billed and a single request cannot receive impossible cache hits. Models without published cache pricing get no caching savings.
+- Plans (keep, downgrade, route) are compared on cost after caching and batch, and a replacement must also have a lower list cost than the current model so no lever shows a negative saving.
 - Batch applies only to the batchable share where a provider publishes a batch rate: 50% for OpenAI, Anthropic, Google and Mistral; no batch rate is modelled for DeepSeek or Together AI.
-- Committed-use discount is a flat 20% and applies only when post-lever monthly spend is at least $100, allocated proportionally across lines.
+- Committed-use discount is a flat 20% and applies to any positive bill left after the other levers, allocated proportionally across lines.
 - Quality gates map as `frontier` → tier ≤ 1, `good_enough` → tier ≤ 2, `cheapest` → tier ≤ 4; tier bands follow Artificial Analysis Intelligence Index with documented task-specific overrides.
-- Model prices and tier placements were checked on 2026-12-19 (see `PRICING_SOURCES.md` and `MODEL_TIERS.md`).
+- Model prices and tier placements were checked on 2026-12-19, and prices again on 2026-12-23 (see `PRICING_SOURCES.md` and `MODEL_TIERS.md`).
 - Meterline CTA is shown when modelled savings are at least $1,000/month. Under $50/month triggers an honest small-savings notice; under $1/month is reported as already efficient.
 - Long-context surcharges, priority/regional uplifts, DeepSeek off-peak pricing, and cache storage fees are excluded because they are not uniformly published.
 - The cost engine is pure deterministic arithmetic; no AI is used in estimates. Day 4 added plain-English LLM intake that only structures the description; the form and results page still work fully with AI off, paused or unconfigured.

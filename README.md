@@ -1,15 +1,14 @@
-# FrugAI 
+# FrugAI
 
-<!-- 2-3 sentences: what you built and who it's for. -->
 A free web app that turns a description of your LLM workload into a sourced cost breakdown: cheaper models, caching, batch and routing savings. Built for engineers and founders whose API bill keeps growing.
 
-**Live:** <!-- TODO deployed URL -->
+**Live:** https://frug-ai.vercel.app
 **Demo video:** <!-- TODO link -->
 
 ## Screenshots
-<!-- TODO: 3+ screenshots in docs/screenshots/ -->
 ![Home](docs/screenshots/home.png)
 ![Results](docs/screenshots/results.png)
+![Public shared report](docs/screenshots/report.png)
 ![Share card](docs/screenshots/share.png)
 
 ## Quick start
@@ -26,7 +25,7 @@ npm run check                # lint + type-check + tests
 
 1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) once in the SQL editor. It creates `reports`, `leads` (including optional `role` and `monthly_llm_spend_band` columns), their indexes and constraints, enables Row Level Security with **no** public policies, and revokes `anon`/`authenticated` access. If you already created the tables before those two lead columns existed, run [`supabase/alter_leads_role_spend_band.sql`](supabase/alter_leads_role_spend_band.sql) instead of recreating the tables. Put the project URL in `SUPABASE_URL` and the service-role key in `SUPABASE_SERVICE_ROLE_KEY` (server-only; never `NEXT_PUBLIC_`).
 2. Create a Resend API key and verify a sending domain (or use Resend's onboarding sender for test mail), then set `RESEND_API_KEY` and `EMAIL_FROM` (for example `FrugAI <hello@your-domain>`). `EMAIL_FROM` must accept replies: the confirmation email asks recipients to reply to have their details removed. Every lead confirmation email links to `/report/<id>`; if the visitor has not already created a share link, the server creates a public report row from the workload before saving the lead.
-3. Set `NEXT_PUBLIC_SITE_URL` to the deployed HTTPS URL so share links, confirmation emails and OG/Twitter metadata use the right origin.
+3. Set `NEXT_PUBLIC_SITE_URL` to the deployed HTTPS URL so share links, confirmation emails and OG/Twitter metadata use the right origin. If it is missing or still `localhost` on Vercel, the app uses the project's production domain instead.
 4. Set the Upstash REST URL and token; `/api/intake`, `/api/leads` and `/api/reports` fail closed (503) when Redis is missing or unreachable. Leads and reports also fail closed without Supabase. Resend is optional: a saved lead still returns `201 { ok: true, emailSent: false }` if email is unconfigured or fails.
 
 ### Environment variables
@@ -43,7 +42,6 @@ npm run check                # lint + type-check + tests
 The daily LLM cap is a code constant (`LIMITS.dailyLlmBudgetUsd`, $3), not an env var, so it cannot be raised by a misconfigured environment. Input tokens are reserved conservatively from UTF-8 byte length plus 32 framing tokens; reconciliation records the full reported usage, including any overage above the reservation, so real provider spend is never under-counted.
 
 ## Decisions
-<!-- TODO: 5 trade-offs you made and why. Add one each time you make a real choice. -->
 1. **Fail closed when Redis is down (AI off) instead of fail open (AI still calls the LLM).** Rate limiting and the daily spend cap both live in Redis. If Redis is unreachable, calling the LLM would mean calling it with no guard, so `/api/intake` answers 503 with the manual fallback and never contacts the provider. The cost is that a Redis outage disables AI intake even though the provider key is fine; the benefit is that no failure mode can spend unbounded money. The manual form, examples and results page never depend on Redis, so the visitor still gets a full estimate.
 2. **Reserve the worst-case cost before the call instead of counting spend afterwards.** A post-hoc counter lets concurrent requests all pass the same check and then all spend, and it lets a crashed request spend without ever being counted. Reserving `estimated input + max output` atomically in Redis makes the cap a hard guard, then reconciliation refunds the unused difference when the provider reports usage. If reported usage is higher than the reservation, the full actual cost is recorded and the counter can go over the cap, which blocks further calls; real spend is never hidden. The cost is that in-flight and failed calls hold budget conservatively (a timed-out call keeps its reservation until the reservation expires), so the tool may pause slightly earlier than the true spend. We chose the conservative direction because the requirement is a hard $5/day ceiling and the app cap is $3.
 3. **Estimate input tokens from UTF-8 bytes instead of characters ÷ 3.** A chars/3 heuristic over-reserves for plain English, but it can under-reserve for dense non-English scripts, code-heavy prompts or emoji, which would make the reservation unsound. Reserving one token per UTF-8 byte plus 32 framing tokens over-reserves plain English (around 3–4×) and pauses AI intake earlier, but it is a defensible worst-case bound for byte-level tokenizers without shipping a tokenizer dependency. Combined with recording full actual usage on reconciliation, a bad estimate can no longer let real provider spend exceed the cap silently.

@@ -49,7 +49,9 @@ KNOWN MODELS (use the id, not the display name)
 - gpt-6.2-sol — GPT-6.2 Sol (openai, mid)
 - gpt-6-luna — GPT-6 Luna (openai, small)
 - claude-fable-5-2 — Claude Fable 5.2 (anthropic, flagship)
+- claude-opus-5-6 — Claude Opus 5.6 (anthropic, flagship)
 - claude-opus-5-5 — Claude Opus 5.5 (anthropic, flagship)
+- claude-sonnet-5-6 — Claude Sonnet 5.6 (anthropic, mid)
 - claude-sonnet-5-5 — Claude Sonnet 5.5 (anthropic, mid)
 - claude-haiku-5-5 — Claude Haiku 5.5 (anthropic, small)
 - gemini-4-argon — Gemini 4 Argon (google, flagship)
@@ -172,8 +174,11 @@ The model's answer is never trusted directly:
   job (nightly ticket tagging) and deliberately uses `modelId: null`, so it
   does not anchor the model on a specific model id or on the support-bot
   scenario.
-- **Low temperature, capped output.** Extraction is a structural task:
-  `temperature: 0`, `max_tokens: 800`, `response_format: { type:
+- **Capped output, no hidden reasoning.** Extraction is a structural task.
+  On the OpenAI API the request sends `max_completion_tokens: 800` and
+  `reasoning_effort: "none"`, because reasoning tokens count towards that cap
+  and could cut the JSON short. Other OpenAI-compatible servers get
+  `max_tokens: 800` and `temperature: 0`. Both use `response_format: { type:
   "json_object" }` (switchable to `none` via `LLM_RESPONSE_FORMAT` for
   providers without JSON mode).
 
