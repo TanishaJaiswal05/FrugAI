@@ -138,6 +138,8 @@ export function createLeadHandler(deps: LeadDeps) {
         email: lead.email,
         name: lead.name,
         company: lead.company,
+        role: lead.role,
+        monthlyLlmSpendBand: lead.monthlyLlmSpendBand,
         message: lead.message,
         workload: lead.workload,
         baselineMonthlyUsd: summary.baselineMonthlyUsd,

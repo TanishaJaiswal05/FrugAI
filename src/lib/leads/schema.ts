@@ -4,6 +4,26 @@ import { StrictWorkloadSchema } from "../schemas";
 export const LEAD_KINDS = ["meterline", "price_drop"] as const;
 export type LeadKind = (typeof LEAD_KINDS)[number];
 
+export const MONTHLY_LLM_SPEND_BANDS = [
+  "under_100",
+  "100_999",
+  "1000_9999",
+  "10000_plus",
+  "not_sure",
+] as const;
+export type MonthlyLlmSpendBand = (typeof MONTHLY_LLM_SPEND_BANDS)[number];
+
+export const MONTHLY_LLM_SPEND_BAND_LABELS: Record<
+  MonthlyLlmSpendBand,
+  string
+> = {
+  under_100: "Under $100/month",
+  "100_999": "$100–$999/month",
+  "1000_9999": "$1,000–$9,999/month",
+  "10000_plus": "$10,000+/month",
+  not_sure: "Not sure yet",
+};
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Shared by the client forms and the server schemas. */
@@ -34,6 +54,8 @@ export const LeadRequestSchema = z.strictObject({
     .refine(isValidEmail, "Enter a valid email address."),
   name: optionalText(100),
   company: optionalText(120),
+  role: optionalText(100),
+  monthlyLlmSpendBand: z.enum(MONTHLY_LLM_SPEND_BANDS).optional(),
   message: optionalText(1000),
   workload: StrictWorkloadSchema,
   // Optional link to a previously created public report. Public report data

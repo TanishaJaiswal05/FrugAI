@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { LeadKind } from "../leads/schema";
+import type { LeadKind, MonthlyLlmSpendBand } from "../leads/schema";
 import { StrictWorkloadSchema, type StrictWorkload } from "../schemas";
 
 /**
@@ -64,6 +64,8 @@ export interface LeadInsert {
   email: string;
   name?: string;
   company?: string;
+  role?: string;
+  monthlyLlmSpendBand?: MonthlyLlmSpendBand;
   message?: string;
   workload: StrictWorkload;
   baselineMonthlyUsd: number;
@@ -154,6 +156,10 @@ export function createSupabaseClient(
       };
       if (lead.name) body.name = lead.name;
       if (lead.company) body.company = lead.company;
+      if (lead.role) body.role = lead.role;
+      if (lead.monthlyLlmSpendBand) {
+        body.monthly_llm_spend_band = lead.monthlyLlmSpendBand;
+      }
       if (lead.message) body.message = lead.message;
       if (lead.reportId) body.report_id = lead.reportId;
 

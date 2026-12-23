@@ -14,6 +14,7 @@
 
 create table if not exists public.reports (
   id uuid primary key,
+  
   workload jsonb not null,
   created_at timestamptz not null default now(),
   constraint reports_workload_is_object
@@ -26,6 +27,16 @@ create table if not exists public.leads (
   email text not null check (char_length(email) between 3 and 254),
   name text check (name is null or char_length(name) <= 100),
   company text check (company is null or char_length(company) <= 120),
+  role text check (role is null or char_length(role) <= 100),
+  monthly_llm_spend_band text check (
+    monthly_llm_spend_band is null or monthly_llm_spend_band in (
+      'under_100',
+      '100_999',
+      '1000_9999',
+      '10000_plus',
+      'not_sure'
+    )
+  ),
   message text check (message is null or char_length(message) <= 1000),
   workload jsonb not null,
   baseline_monthly_usd numeric(14, 4) not null check (baseline_monthly_usd >= 0),

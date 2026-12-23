@@ -7,7 +7,12 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
-import { isValidEmail } from "@/lib/leads/schema";
+import {
+  MONTHLY_LLM_SPEND_BANDS,
+  MONTHLY_LLM_SPEND_BAND_LABELS,
+  isValidEmail,
+  type MonthlyLlmSpendBand,
+} from "@/lib/leads/schema";
 import { MODELS } from "@/lib/pricing/models";
 import type { WorkloadLine } from "@/lib/types";
 import { validateDraft } from "@/lib/workload/form";
@@ -655,6 +660,8 @@ function MeterlineCta({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
+  const [role, setRole] = useState("");
+  const [spendBand, setSpendBand] = useState<MonthlyLlmSpendBand | "">("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -679,6 +686,8 @@ function MeterlineCta({
       name: trimmedName,
       email: trimmedEmail,
       company: company.trim() || undefined,
+      role: role.trim() || undefined,
+      monthlyLlmSpendBand: spendBand || undefined,
       message: message.trim() || undefined,
       workload: { lines: workload.lines },
     });
@@ -810,6 +819,50 @@ function MeterlineCta({
                 className="mt-1.5 w-full rounded-xl border border-forest-deep/25 bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft"
               />
             </div>
+            <div>
+              <label
+                htmlFor="meterline-role"
+                className="block text-sm font-semibold text-forest-deep"
+              >
+                Role <span className="font-normal">(optional)</span>
+              </label>
+              <input
+                id="meterline-role"
+                name="role"
+                type="text"
+                maxLength={100}
+                autoComplete="organization-title"
+                placeholder="e.g. Engineering lead"
+                value={role}
+                onChange={(event) => setRole(event.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-forest-deep/25 bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="meterline-spend-band"
+                className="block text-sm font-semibold text-forest-deep"
+              >
+                Monthly LLM spend{" "}
+                <span className="font-normal">(optional)</span>
+              </label>
+              <select
+                id="meterline-spend-band"
+                name="monthlyLlmSpendBand"
+                value={spendBand}
+                onChange={(event) =>
+                  setSpendBand(event.target.value as MonthlyLlmSpendBand | "")
+                }
+                className="mt-1.5 w-full rounded-xl border border-forest-deep/25 bg-white px-3.5 py-2.5 text-base text-ink"
+              >
+                <option value="">Prefer not to say</option>
+                {MONTHLY_LLM_SPEND_BANDS.map((band) => (
+                  <option key={band} value={band}>
+                    {MONTHLY_LLM_SPEND_BAND_LABELS[band]}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="sm:col-span-2">
               <label
                 htmlFor="meterline-message"
@@ -830,8 +883,8 @@ function MeterlineCta({
             </div>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-forest-deep">
-            We store your name, email, company, note and workload lines to
-            follow up on this request.
+            We store your name, email, company, role, monthly LLM spend band,
+            note and workload lines to follow up on this request.
           </p>
           {error ? (
             <p

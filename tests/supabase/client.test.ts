@@ -133,6 +133,8 @@ describe("Supabase REST client", () => {
       email: "buyer@example.com",
       name: "Sam",
       company: "Acme",
+      role: "Engineering lead",
+      monthlyLlmSpendBand: "1000_9999",
       message: "Hello",
       reportId: REPORT_ID,
       workload,
@@ -144,6 +146,8 @@ describe("Supabase REST client", () => {
       kind: "meterline",
       name: "Sam",
       company: "Acme",
+      role: "Engineering lead",
+      monthly_llm_spend_band: "1000_9999",
       message: "Hello",
       report_id: REPORT_ID,
     });

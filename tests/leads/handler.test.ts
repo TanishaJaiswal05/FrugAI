@@ -136,6 +136,8 @@ describe("POST /api/leads", () => {
         email: "buyer@example.com",
         name: "<script>alert(1)</script>",
         company: "Acme & Co",
+        role: "  Head of Platform  ",
+        monthlyLlmSpendBand: "1000_9999",
         message: "Need <b>terms</b>",
         reportId: REPORT_ID,
         workload: defaultWorkload(),
@@ -148,6 +150,8 @@ describe("POST /api/leads", () => {
       kind: "meterline",
       name: "<script>alert(1)</script>",
       company: "Acme & Co",
+      role: "Head of Platform",
+      monthlyLlmSpendBand: "1000_9999",
       message: "Need <b>terms</b>",
       reportId: REPORT_ID,
     });
@@ -314,6 +318,18 @@ describe("POST /api/leads", () => {
         kind: "price_drop",
         email: "user@example.com",
         reportId: "not-a-uuid",
+        workload,
+      },
+      {
+        kind: "meterline",
+        email: "user@example.com",
+        role: "a".repeat(101),
+        workload,
+      },
+      {
+        kind: "meterline",
+        email: "user@example.com",
+        monthlyLlmSpendBand: "a_lot",
         workload,
       },
     ];
