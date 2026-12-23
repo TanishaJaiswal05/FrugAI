@@ -9,6 +9,7 @@ Tier 1 = frontier, 2 = strong, 3 = capable, 4 = basic. Every placement below has
 - **Judgment? = Yes** means the placement is my judgment: either the model had no composite index, or I moved it for a specific task after reading its benchmark breakdown.
 - The index is a composite, so even the `No` rows extrapolate a general score to six tasks. That is the baseline assumption; task-specific overrides are applied only where the model's own benchmark breakdown shows a clear gap.
 - The engine uses only the tier number. `src/lib/pricing/tiers.ts` mirrors this table exactly, and a test checks that every model has a sourced tier for every task type.
+- **DeepSeek mid-tier gap:** DeepSeek currently sells only two models in this catalogue — V4 Pro (flagship, placed tier 2) and V4.1 Flash (small, placed tier 3) — so there is no separate DeepSeek mid-tier model to compare. If DeepSeek adds one, add its price to `PRICING_SOURCES.md` and its task placements here before ranking against it.
 
 ## Tier table
 
