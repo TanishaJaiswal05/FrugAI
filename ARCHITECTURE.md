@@ -10,7 +10,7 @@ flowchart LR
   RL --> LEN[Max 1,500 characters: reject, never truncate]
   LEN --> CAP[Daily cap: atomic reserve of worst-case cost]
   CAP -->|would exceed cap| PAUSED[503 paused: manual fallback]
-  CAP -->|reserved| LLM[LLM: JSON output, 15s timeout, max 800 tokens]
+  CAP -->|reserved| LLM[LLM: JSON output, 15s timeout, max 800 tokens; route maxDuration 30s]
   LLM --> V[Zod validation + deterministic post-processing]
   V -->|ok| R[Review and edit screen: inferred badges, needs-input]
   V -->|fail / timeout / Redis down / unconfigured| F
@@ -20,8 +20,8 @@ flowchart LR
   P -->|POST /api/reports| R1[Guard: 16 KiB cap, 20/IP/h Redis limit, strict workload schema]
   P -->|POST /api/leads| L1[Guard: 16 KiB cap, 5/IP/h Redis limit, strict lead schema, server recompute]
   R1 --> S[(Supabase Postgres: reports, leads; RLS, server-only service role)]
-  L1 --> S
-  L1 --> M[Resend confirmation email, best effort after save]
+  L1 -->|ensure report exists, then insert lead| S
+  L1 --> M[Resend confirmation email linking /report/<id>, best effort after save]
   S --> O[/report/[id] page + dynamic OG image/]
   O --> X[src/proxy.ts existence check: real 404 for bad or missing ids]
 ```
@@ -121,7 +121,8 @@ when Redis is missing or errors.
    generic 503.
 3. **Respond.** `201 { ok: true, id, path: "/report/<id>" }`. The client builds
    the absolute URL from `window.location.origin`, shows the link, and offers
-   copy/open actions.
+   copy/open actions. The results page lifts the returned id into the lead
+   forms so later lead submissions reuse that same report.
 4. **Resolve a public link.** `src/proxy.ts` matches `/report/:id` (not the OG
    image route). It rejects malformed ids and ids with no stored row by
    rewriting to `/_not-found` with HTTP 404; if Supabase is unconfigured or
@@ -135,8 +136,9 @@ when Redis is missing or errors.
    workload with `StrictWorkloadSchema`. Extra columns such as contact details
    would be dropped. `PublicReportView` re-runs the deterministic engine from
    the stored workload using the current price list rather than a frozen
-   numeric snapshot, and the page says so. Missing/unavailable metadata and
-   pages are marked `noindex`.
+   numeric snapshot, and the page says so. Its top-three option cards include
+   quality-tier and meets/below-bar badges, matching the private results page.
+   Missing/unavailable metadata and pages are marked `noindex`.
 6. **OG image.** `src/app/opengraph-image.tsx` prerenders a static 1200×630
    card; `src/app/report/[id]/opengraph-image.tsx` generates a savings-specific
    card via `next/og` for a valid report and a generic fallback card for an
@@ -147,28 +149,40 @@ when Redis is missing or errors.
 1. **Guard and validate.** Same 16 KiB body cap and rate limit (scope `lead`,
    5/hour), then strict `LeadRequestSchema`: `kind` (`meterline` or
    `price_drop`), a trimmed email validated by the shared `isValidEmail`,
-   optional name/company/message/reportId (UUID), and a strict workload.
-   Unexpected fields are rejected, so a client cannot inject savings numbers.
-2. **Recompute then store.** If Supabase is not configured, return 503 before
-   any write. Recompute the estimate from the validated workload with
-   `buildWorkloadReport` and store the server-derived baseline, optimized and
-   monthly savings alongside the lead in `leads` (insert only; fail closed on
-   error).
+   optional name/company/role (up to 100 chars)/monthlyLlmSpendBand (one of
+   `under_100`, `100_999`, `1000_9999`, `10000_plus`, `not_sure`)/message/
+   reportId (UUID), and a strict workload. Unexpected fields are rejected, so a
+   client cannot inject savings numbers. The Meterline form exposes role and
+   monthly LLM spend band as optional fields; both are stored in `leads` when
+   provided.
+2. **Ensure a report, recompute, then store.** If Supabase is not configured,
+   return 503 before any write. Reuse the supplied `reportId` when present;
+   otherwise generate a UUID v4, validate it, and insert the workload into
+   `reports` **before** saving the lead, so the foreign key exists and the
+   confirmation email has a real `/report/<id>` link. Recompute the estimate
+   from the validated workload with `buildWorkloadReport` and store the
+   server-derived baseline, optimized and monthly savings alongside the lead
+   in `leads` (insert only; fail closed on error). If report creation fails or
+   the generated id is invalid, no lead or email is written.
 3. **Email after save.** If Resend is configured (`RESEND_API_KEY` and a
    plausible `EMAIL_FROM`), build a fixed-copy confirmation using the
-   server-computed summary, a link to the shared report or estimator, and
-   HTML-escaped user fields, then send it with a 5 s timeout. A Resend failure
-   or missing config leaves the saved lead intact and returns
-   `201 { ok: true, emailSent: false }`; the UI states whether the confirmation
-   email was sent. The app never logs or returns provider error bodies or keys.
+   server-computed summary, a link to `/report/<id>`, and HTML-escaped user
+   fields, then send it with a 5 s timeout. A Resend failure or missing config
+   leaves the saved lead intact and returns `201 { ok: true, emailSent: false }`;
+   the UI states whether the confirmation email was sent. The app never logs
+   or returns provider error bodies or keys.
 
 ### Privacy boundary and failure contract
 
 - `reports` holds only `id`, `workload` and `created_at`. `leads` holds contact
-  fields and may reference a `report_id`; a report never references a lead.
-  `supabase/schema.sql` enables RLS on both tables with no policies, revokes
-  `anon` and `authenticated`, and grants only the needed operations to
-  `service_role`. Only server code uses the service role key.
+  fields (including optional `role` and `monthly_llm_spend_band`) and may
+  reference a `report_id`; a report never references a lead. A lead without a
+  client-supplied `reportId` causes the server to create a workload-only report
+  first. `supabase/schema.sql` enables RLS on both tables with no policies,
+  revokes `anon` and `authenticated`, and grants only the needed operations to
+  `service_role`; existing databases can add the two lead columns with
+  `supabase/alter_leads_role_spend_band.sql`. Only server code uses the service
+  role key.
 - `POST /api/leads`: 400 validation / 413 body cap / 429 rate limit / 503
   Redis or Supabase missing or failing. A saved lead always returns 201, with
   `emailSent` reflecting the email result.
@@ -218,6 +232,7 @@ Nothing here depends on the LLM behaving.
 | Max output tokens | 800 (`maxOutputTokens`) | `max_tokens` in the request | Provider stops generating |
 | Temperature | 0 | Request body | Less variance, shorter effective output |
 | LLM timeout | 15 s (`llmTimeoutMs`) | `AbortController` in the client | 504, manual fallback; reservation kept |
+| Intake route duration | 30 s (`maxDuration`) | `src/app/api/intake/route.ts` | Leaves 15 s after the LLM timeout for the fallback response to finish |
 | Redis timeout | 2 s | `AbortSignal.timeout` in the REST client | Treated as Redis down; fail closed |
 | Daily spend cap | $3 (`dailyLlmBudgetUsd`) | Redis Lua reservation before the call | 503 `paused`, no LLM call |
 | Missing verified pricing | AI off | `readIntakeConfig` | 503, manual fallback |
@@ -261,8 +276,10 @@ allow only if spent + reserve <= cap, then INCRBY spent and SET reservation
 
 **Latency.** A request makes at most one Redis command for the rate limit, one
 for the reservation, one LLM call (capped at 15 s) and optionally one reconcile
-command (which is skipped on error). Redis commands abort at 2 s. The manual
-form is rendered on the same page and never waits on any of this.
+command (which is skipped on error). Redis commands abort at 2 s. The route
+sets `maxDuration = 30` so a 15 s LLM timeout can still return its 504 manual
+fallback before the platform kills the function. The manual form is rendered on
+the same page and never waits on any of this.
 
 **What is not bounded.** The rate limiter is a fixed window, so a burst across
 a window boundary can reach roughly 2× the hourly limit. That is acceptable
@@ -297,8 +314,10 @@ within one small Postgres instance; each public read is an indexed UUID point
 lookup. The pressure points are elsewhere:
 
 - **Storage and retention.** Workload JSON accumulates indefinitely because no
-  deletion, expiry or retention job exists yet. Add a retention/takedown path
-  and monitor database size before volume grows.
+  deletion, expiry or retention job exists yet, and every lead without a
+  pre-existing share link now creates its own report row before the lead is
+  inserted. Add a retention/takedown path, consider deduplicating lead-created
+  reports, and monitor database size before volume grows.
 - **Duplicate reads and OG rendering.** A valid share view reads Supabase in
   Proxy and again for the page/metadata loads (wrapped in React `cache()` to
   dedupe within a render scope), and generates a `next/og` PNG per request. At
