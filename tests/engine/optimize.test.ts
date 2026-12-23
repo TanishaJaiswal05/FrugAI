@@ -535,6 +535,74 @@ describe("no double-counting", () => {
     expect(leverSum).toBeCloseTo(result.totalSavingsUsd, 10);
   });
 
+  it("sums all five levers' marginal savings to the total savings", () => {
+    const pricier = model({ id: "pricier", inputPerMTok: 100 });
+    const cheaper = model({
+      id: "cheaper",
+      inputPerMTok: 20,
+      cacheReadPerMTok: 2,
+      batchDiscount: 0.5,
+    });
+    const routeCurrent = model({ id: "route-current", inputPerMTok: 100 });
+    const routeTarget = model({ id: "route-target", inputPerMTok: 50 });
+
+    const result = optimizeWorkload(
+      {
+        lines: [
+          line({
+            id: "downgrade-line",
+            modelId: "pricier",
+            quality: "cheapest",
+            requestsPerMonth: 1,
+            repeatedPrefixShare: 1,
+            batchableShare: 1,
+          }),
+          line({
+            id: "routing-line",
+            modelId: "route-current",
+            quality: "good_enough",
+            requestsPerMonth: 1,
+          }),
+        ],
+      },
+      {
+        models: [pricier, cheaper, routeCurrent, routeTarget],
+        tiers: tiersFor({
+          pricier: 2,
+          cheaper: 3,
+          "route-current": 2,
+          "route-target": 3,
+        }),
+      },
+    );
+
+    expect(result.levers.map((lever) => lever.lever)).toEqual([...LEVER_ORDER]);
+    for (const lever of result.levers) {
+      expect(lever.savingsUsd).toBeGreaterThan(0);
+    }
+    const leverSum = result.levers.reduce(
+      (total, lever) => total + lever.savingsUsd,
+      0,
+    );
+    expect(leverSum).toBeCloseTo(result.totalSavingsUsd, 10);
+    expect(result.totalSavingsUsd).toBeCloseTo(
+      result.baselineMonthlyUsd - result.optimizedMonthlyUsd,
+      10,
+    );
+
+    for (const optimizedLine of result.lines) {
+      const stepSum = optimizedLine.steps.reduce(
+        (total, step) => total + step.savings,
+        0,
+      );
+      expect(stepSum).toBeCloseTo(optimizedLine.savingsUsd, 10);
+      expect(optimizedLine.savingsUsd).toBeCloseTo(
+        optimizedLine.baselineUsd - optimizedLine.optimizedUsd,
+        10,
+      );
+    }
+  });
+
   it("keeps every line and lever additive on a real multi-line workload", () => {
     const workload = {
       lines: [
