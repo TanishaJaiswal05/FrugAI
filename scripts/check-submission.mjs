@@ -28,6 +28,29 @@ if (existsSync("BUILD_LOG.md")) {
   if (days < 6) fail(`BUILD_LOG.md has ${days}/6 dated day entries`);
 }
 
+const countWords = (text) =>
+  text.replace(/<!--[\s\S]*?-->/g, "").split(/\s+/).filter(Boolean).length;
+
+// [file, section count, min words, max words] where the brief sets a range per section
+for (const [f, count, min, max] of [
+  ["RETRO.md", 5, 150, 400],
+  ["CUSTOMER_CONVERSATIONS.md", 3, 150, 300],
+]) {
+  if (!existsSync(f)) continue;
+  const sections = readFileSync(f, "utf8").split(/^## /m).slice(1);
+  if (sections.length !== count) fail(`${f}: ${sections.length} sections (want ${count})`);
+  sections.forEach((section, index) => {
+    const words = countWords(section.split("\n").slice(1).join("\n"));
+    if (words < min || words > max) fail(`${f} section ${index + 1}: ${words} words (want ${min}-${max})`);
+  });
+}
+
+for (const f of required) {
+  if (!existsSync(f)) continue;
+  const text = readFileSync(f, "utf8");
+  if (/TODO|\*\*Hours worked:\*\* X/.test(text)) fail(`${f} still has a placeholder`);
+}
+
 try {
   const days = execSync('git log --pretty=format:"%ad" --date=short', { encoding: "utf8" })
     .split("\n").filter(Boolean);
