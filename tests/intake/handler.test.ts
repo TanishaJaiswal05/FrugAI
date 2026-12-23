@@ -187,6 +187,22 @@ describe("POST /api/intake", () => {
     expect(redis.spendMicroUsd(DATE)).toBeGreaterThan(0);
   });
 
+  it("says AI intake is unavailable when the provider rejects the call", async () => {
+    const mock = makeLlm(() => {
+      throw new LlmError("http");
+    });
+    const { deps } = setup({ llm: mock.llm });
+
+    const response = await createIntakeHandler(deps)(
+      makeRequest({ description: "Support bot." }),
+    );
+
+    expect(response.status).toBe(502);
+    const body = await failureBody(response);
+    expect(body.fallback).toBe("manual");
+    expect(body.message).toContain("unavailable right now");
+  });
+
   it("falls back to manual when the LLM returns non-JSON", async () => {
     const mock = makeLlm(() => ({
       text: "Sure! Here is a workload for you.",

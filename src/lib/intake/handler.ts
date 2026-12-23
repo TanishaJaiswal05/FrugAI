@@ -169,6 +169,9 @@ export function createIntakeHandler(deps: IntakeDeps) {
       if (error instanceof LlmError && error.reason === "timeout") {
         return failure(504, MESSAGES.timeout);
       }
+      if (error instanceof LlmError && error.reason === "http") {
+        return failure(502, MESSAGES.unavailable);
+      }
       return failure(502, MESSAGES.unreadable);
     }
 

@@ -56,6 +56,20 @@ const CompletionSchema = z.object({
     .optional(),
 });
 
+/**
+ * OpenAI's current models count hidden reasoning tokens against the output cap
+ * and deprecate max_tokens, so extraction there runs with reasoning off and no
+ * custom temperature. Other OpenAI-compatible servers get the classic fields.
+ */
+function generationLimits(baseUrl: string) {
+  return new URL(baseUrl).hostname === "api.openai.com"
+    ? {
+        max_completion_tokens: LIMITS.maxOutputTokens,
+        reasoning_effort: "none",
+      }
+    : { max_tokens: LIMITS.maxOutputTokens, temperature: 0 };
+}
+
 export function createLlmClient(
   config: IntakeConfig,
   fetchImpl: typeof fetch = fetch,
@@ -78,8 +92,7 @@ export function createLlmClient(
               { role: "system", content: system },
               { role: "user", content: user },
             ],
-            temperature: 0,
-            max_tokens: LIMITS.maxOutputTokens,
+            ...generationLimits(config.baseUrl),
             ...(config.responseFormat === "json_object"
               ? { response_format: { type: "json_object" } }
               : {}),

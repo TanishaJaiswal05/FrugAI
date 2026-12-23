@@ -67,6 +67,29 @@ describe("OpenAI-compatible LLM client", () => {
     ).toBe("Bearer test-key");
   });
 
+  it("uses reasoning-model parameters on the OpenAI API", async () => {
+    const { calls, fetchImpl } = captureFetch(
+      Response.json({ choices: [{ message: { content: "{}" } }] }),
+    );
+    const client = createLlmClient(
+      { ...config, baseUrl: "https://api.openai.com/v1" },
+      fetchImpl,
+    );
+
+    await client.complete({ system: "s", user: "u" });
+
+    const body = JSON.parse(String(calls[0].init.body)) as Record<
+      string,
+      unknown
+    >;
+    expect(body).toMatchObject({
+      max_completion_tokens: LIMITS.maxOutputTokens,
+      reasoning_effort: "none",
+    });
+    expect(body).not.toHaveProperty("max_tokens");
+    expect(body).not.toHaveProperty("temperature");
+  });
+
   it("omits response_format when the provider does not support JSON mode", async () => {
     const { calls, fetchImpl } = captureFetch(
       Response.json({ choices: [{ message: { content: "{}" } }] }),
