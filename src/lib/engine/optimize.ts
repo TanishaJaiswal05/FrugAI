@@ -399,7 +399,11 @@ export interface ModelOption {
   meetsQuality: boolean;
   /** List-price monthly cost for this line. */
   baselineUsd: number;
-  /** Monthly cost after caching and batch on this model alone (no committed discount). */
+  /**
+   * Monthly cost after caching and batch on this model alone, applying the
+   * same minimum-saving and skip rules as the main engine (no downgrade,
+   * routing or committed discount).
+   */
   optimizedUsd: number;
   isCurrent: boolean;
 }
@@ -423,6 +427,10 @@ export function rankModelsForLine(
   const cacheWriteShare = clamp01(
     options.cacheWriteShare ?? CACHE_WRITE_SHARE,
   );
+  const minSavings = Math.max(
+    0,
+    options.minLeverSavingsUsd ?? MIN_LEVER_SAVINGS_USD,
+  );
   const maxTier = QUALITY_MAX_TIER[line.quality];
 
   const current = models.find((model) => model.id === line.modelId);
@@ -432,7 +440,6 @@ export function rankModelsForLine(
 
   const all = models.map<ModelOption>((model) => {
     const tier = tiers[model.id]?.[line.taskType]?.tier ?? null;
-    const cached = cachedMonthlyCost(line, model, 1, cacheWriteShare);
     return {
       modelId: model.id,
       displayName: model.displayName,
@@ -440,7 +447,12 @@ export function rankModelsForLine(
       tier,
       meetsQuality: tier != null && tier <= maxTier,
       baselineUsd: baselineMonthlyCost(line, model),
-      optimizedUsd: batchMonthlyCost(cached, model, line.batchableShare),
+      optimizedUsd: optimizedSingleModelCost(
+        line,
+        model,
+        cacheWriteShare,
+        minSavings,
+      ),
       isCurrent: model.id === current.id,
     };
   });
@@ -489,6 +501,33 @@ function cheapestEligible(
     }
   }
   return best;
+}
+
+/**
+ * Cost for a single model with the caching and batch levers applied under the
+ * same rules as optimizeLineThroughBatch: each lever only applies when it saves
+ * at least minSavings, and when caching is skipped batch works on uncached cost.
+ */
+function optimizedSingleModelCost(
+  line: WorkloadLine,
+  model: ModelPricing,
+  cacheWriteShare: number,
+  minSavings: number,
+): number {
+  const baseline = baselineMonthlyCost(line, model);
+  const cachingCandidate = cachedMonthlyCost(line, model, 1, cacheWriteShare);
+  const afterCaching = worthIt(baseline - cachingCandidate, minSavings)
+    ? cachingCandidate
+    : baseline;
+
+  const batchCandidate = batchMonthlyCost(
+    afterCaching,
+    model,
+    line.batchableShare,
+  );
+  return worthIt(afterCaching - batchCandidate, minSavings)
+    ? batchCandidate
+    : afterCaching;
 }
 
 function portfolioCachedCost(

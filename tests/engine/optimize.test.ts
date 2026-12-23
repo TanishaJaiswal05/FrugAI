@@ -763,6 +763,47 @@ describe("model comparison and data integrity", () => {
     expect(ranked.some((option) => option.modelId === "flagship")).toBe(false);
   });
 
+  it("applies the engine's caching and batch skip rules to ranked option costs", () => {
+    const writeCostly = model({
+      id: "write-costly",
+      inputPerMTok: 10,
+      cacheReadPerMTok: 1,
+      cacheWritePerMTok: 12.5,
+      batchDiscount: 0.5,
+    });
+    const noBatch = model({
+      id: "no-batch",
+      inputPerMTok: 9,
+      cacheReadPerMTok: 1,
+      cacheWritePerMTok: 12.5,
+    });
+
+    const ranked = rankModelsForLine(
+      line({
+        modelId: "write-costly",
+        requestsPerMonth: 1,
+        repeatedPrefixShare: 1,
+        batchableShare: 1,
+        quality: "cheapest",
+      }),
+      {
+        models: [writeCostly, noBatch],
+        tiers: tiersFor({ "write-costly": 1, "no-batch": 1 }),
+        limit: 3,
+      },
+    );
+
+    // Caching would cost $12.50 vs $10 list, so it is skipped. Batch then
+    // discounts the uncached $10 to $5 rather than compounding a cache write.
+    const currentOption = ranked.find((option) => option.isCurrent);
+    expect(currentOption?.optimizedUsd).toBeCloseTo(5, 10);
+
+    // The other model has no batch discount, so after the skipped cache it
+    // stays at its $9 list cost.
+    const otherOption = ranked.find((option) => option.modelId === "no-batch");
+    expect(otherOption?.optimizedUsd).toBeCloseTo(9, 10);
+  });
+
   it("has a sourced tier for every model and task type", () => {
     for (const modelPricing of MODELS) {
       for (const task of TASK_TYPES) {
