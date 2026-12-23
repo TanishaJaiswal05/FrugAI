@@ -8,6 +8,7 @@ import {
   formatInteger,
   formatListPrice,
   formatUsd,
+  tierLabel,
 } from "@/lib/workload/labels";
 import {
   annualSavingsUsd,
@@ -359,6 +360,20 @@ export default function PublicReportView({ report }: { report: PublicReport }) {
                           /mo on this line
                         </span>
                       </p>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        <span className="rounded-full border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink">
+                          {tierLabel(option.tier)}
+                        </span>
+                        {option.meetsQuality ? (
+                          <span className="rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-leaf-dark">
+                            Meets your bar
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-danger-bg px-2.5 py-1 text-xs font-semibold text-danger">
+                            Below your bar
+                          </span>
+                        )}
+                      </div>
                       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
                         {tradeoff}
                       </p>
