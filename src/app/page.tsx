@@ -66,10 +66,9 @@ export default function Home() {
                 </span>
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink-soft sm:text-xl">
-                Describe your workload in plain numbers. FrugAI prices it
-                against {MODELS.length} models from official list prices, then
-                applies five sourced savings levers in a fixed order so nothing
-                is double-counted.
+                Describe your workload in plain English and see cheaper models,
+                caching, batch and routing savings, with sources for every
+                price.
               </p>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -77,7 +76,7 @@ export default function Home() {
                   href="#workload"
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest px-6 py-3 text-base font-bold text-white shadow-[4px_4px_0_var(--color-lime)] transition-colors hover:bg-forest-deep"
                 >
-                  Price my workload
+                  Get my free savings report
                   <span aria-hidden="true">→</span>
                 </a>
                 <a

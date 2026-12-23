@@ -1,6 +1,6 @@
 # Landing Copy
 
-**Hero headline (10 words or fewer):** Cut your LLM bill without losing quality.
+**Hero headline (10 words or fewer):** Your LLM bill has a floor. Find it.
 
 **Subheadline (25 words or fewer):** Describe your workload in plain English and see cheaper models, caching, batch and routing savings, with sources for every price.
 
@@ -8,19 +8,19 @@
 
 *Microcopy under CTA:* No login. Your report appears instantly; email is only asked when you save, share or request a call.
 
-## Social proof (MOCKED: label it as mocked on the page too)
+## Social proof (MOCKED)
 
-> **MOCKED — placeholder block, not real testimonials.** Add a visible "MOCKED" badge on the page until each slot is replaced with a real, permissioned quote. Do not launch as-is.
+> **MOCKED. These are layout placeholders, not real testimonials.** They stay off the live page until real users give permission to be quoted.
 
-- **Quote slot 1 (MOCKED):** "[TANISHA: paste a real user quote about finding savings]" — [Name], [Role], [Company stage]
-- **Quote slot 2 (MOCKED):** "[TANISHA: paste a real user quote about what was easy or surprising]" — [Name], [Role], [Company stage]
-- **Quote slot 3 (MOCKED):** "[TANISHA: paste a real user quote about acting on the report]" — [Name], [Role], [Company stage]
-- **Metric slot (MOCKED):** "[TANISHA: add a verified count, e.g. reports completed or savings identified — leave blank until measured]"
+- **MOCKED:** "Sample quote about a saving the user found." — Head of Engineering, Seed-stage SaaS
+- **MOCKED:** "Sample quote about trusting the sources." — Founding engineer, Series A SaaS
+
+What the live page uses today is checkable proof instead: 21 models from 6 providers, every price linked to an official page, and the date it was checked.
 
 ## FAQ
 
 1. **How accurate is this?**
-   Costs are deterministic arithmetic from published per-token prices checked on 2026-12-19 and linked in [PRICING_SOURCES.md](PRICING_SOURCES.md). It is an estimate, not a provider quote. It assumes cache writes are 10% of cacheable tokens (at 10+ requests/month), a 70/30 routing split, published batch discounts, and a flat 20% committed-capacity discount on any positive remaining bill. Your real bill also depends on token counts, long-context surcharges, cache storage fees, minimums and contract terms. Quality tiers are sourced judgments per task type in [MODEL_TIERS.md](MODEL_TIERS.md); validate a shortlisted model on a sample of your real traffic before migrating.
+   Costs are deterministic arithmetic from published per-token prices checked on 2026-12-23 and linked in [PRICING_SOURCES.md](PRICING_SOURCES.md). It is an estimate, not a provider quote. It assumes cache writes are 10% of cacheable tokens (at 10+ requests/month), a 70/30 routing split, published batch discounts, and a flat 20% committed-capacity discount on any positive remaining bill. Your real bill also depends on token counts, long-context surcharges, cache storage fees, minimums and contract terms. Quality tiers are sourced judgments per task type in [MODEL_TIERS.md](MODEL_TIERS.md); validate a shortlisted model on a sample of your real traffic before migrating.
 
 2. **Is my data stored?**
    Workload drafts stay in your browser's localStorage. Nothing is sent to our server unless you share a report, save your email, or request a call; then the workload lines (and, for leads, email, optional company, role and monthly spend band) are stored in Supabase. Public report links contain only models, volumes and savings — never email or company. Plain-English intake sends your description to the configured LLM provider for extraction and FrugAI does not log or store it. Price-drop signup stores your request and sends one confirmation email; automated price-drop alerts are not live yet.
