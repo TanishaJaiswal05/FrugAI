@@ -16,6 +16,14 @@ import { createIntakeHandler } from "@/lib/intake/handler";
  * Note: no `runtime` segment config here. Cache Components (enabled in this
  * Next version) rejects it, and the default runtime is already Node.js.
  */
+
+/**
+ * The LLM client aborts after 15 seconds and returns a manual-form fallback.
+ * Give the route 30 seconds so the timeout response has time to complete
+ * instead of the platform killing the function mid-fallback.
+ */
+export const maxDuration = 30;
+
 export async function POST(request: Request) {
   const config = readIntakeConfig();
   const redisConfig = readUpstashConfig();
