@@ -57,7 +57,7 @@ export const EXAMPLE_WORKLOADS: WorkloadExample[] = [
           id: "line-1",
           label: "Docs Q&A",
           provider: "anthropic",
-          modelId: "claude-opus-5-5",
+          modelId: "claude-opus-5-6",
           requestsPerMonth: "25000",
           avgInputTokens: "5000",
           avgOutputTokens: "500",

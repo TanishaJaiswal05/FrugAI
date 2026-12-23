@@ -1,6 +1,6 @@
 # Model Tiers
 
-Tier 1 = frontier, 2 = strong, 3 = capable, 4 = basic. Every placement below has a public source and was checked on **2026-12-19**. Judgment calls are marked.
+Tier 1 = frontier, 2 = strong, 3 = capable, 4 = basic. Every placement below has a public source and was checked on **2026-12-19**, except Claude Opus 5.6 and Sonnet 5.6, which were added on **2026-12-23**. Judgment calls are marked.
 
 ## How to read this table
 
@@ -16,6 +16,8 @@ Tier 1 = frontier, 2 = strong, 3 = capable, 4 = basic. Every placement below has
 | Model | chat | class/extract | summarisation | code | RAG | agentic | Source | Judgment? |
 |---|---|---|---|---|---|---|---|---|
 | Claude Fable 5.2 | 1 | 1 | 1 | 1 | 1 | 1 | [AA](https://artificialanalysis.ai/models/claude-fable-5-2) (index 62) | No |
+| Claude Opus 5.6 | 1 | 1 | 1 | 1 | 1 | 1 | [AA](https://artificialanalysis.ai/models/claude-opus-5-6) (index 65) | No |
+| Claude Sonnet 5.6 | 1 | 1 | 1 | 1 | 1 | 1 | [AA](https://artificialanalysis.ai/models/claude-sonnet-5-6) (index 59) | No |
 | GPT-6.3 Astra | 1 | 1 | 1 | 1 | 1 | 1 | [AA](https://artificialanalysis.ai/models/gpt-6-3-astra) (index 61) | No |
 | Claude Opus 5.5 | 1 | 1 | 1 | 1 | 1 | 1 | [AA](https://artificialanalysis.ai/models/claude-opus-5-5) (index 55) | No |
 | Gemini 4 Argon | 1 | 1 | 1 | 1 | 1 | 1 | [AA](https://artificialanalysis.ai/models/gemini-4-argon) (benchmarks; no index) | Yes |
@@ -57,6 +59,7 @@ Tier 1 = frontier, 2 = strong, 3 = capable, 4 = basic. Every placement below has
 
 ## What this table is not
 
+- Index scores are each model's best published reasoning setting (usually "Max"). Claude Sonnet 5.6 scores 59 at Max but 49 at Medium, so running it at a lower effort can drop it below the tier 1 band. Higher effort also produces more output tokens, which the calculator does not model.
 - Tier placements cover text tasks only. Vision, audio and speech are out of scope.
 - A tier is not a benchmark score. It is a coarse gate for "may this model replace the current one at this quality bar?", not a claim that two tier-2 models are identical.
 - This is a snapshot. When prices are re-checked, tiers are re-checked too; the date above is the source date.

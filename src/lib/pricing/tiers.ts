@@ -11,7 +11,8 @@ export interface TierPlacement {
 /**
  * modelId -> taskType -> placement. Mirrors MODEL_TIERS.md.
  *
- * Public leaderboard source: Artificial Analysis, checked 2026-12-19.
+ * Public leaderboard source: Artificial Analysis, checked 2026-12-19
+ * (Claude Opus 5.6 and Sonnet 5.6 added 2026-12-23).
  * The Intelligence Index is a composite, so using it as the default tier for
  * every task is a conservative baseline; task-specific overrides are applied
  * only where the model's own benchmark breakdown shows a clear gap.
@@ -57,6 +58,9 @@ export const MODEL_TIERS: TierTable = {
   // --- Frontier: tier 1 across the board ---
   "claude-fable-5-2": uniform(1, aaModel("claude-fable-5-2")),
   "gpt-6.3-astra": uniform(1, aaModel("gpt-6-3-astra")),
+  "claude-opus-5-6": uniform(1, aaModel("claude-opus-5-6")),
+  // Mid-size and mid-priced, but its index (59) is inside the tier 1 band.
+  "claude-sonnet-5-6": uniform(1, aaModel("claude-sonnet-5-6")),
   "claude-opus-5-5": uniform(1, aaModel("claude-opus-5-5")),
   // Google's flagship; AA has no composite index yet, but its benchmark
   // breakdown (Terminal-Bench 4.1 58.1%, AA-LCR 79.7%) supports tier 1.

@@ -30,7 +30,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.4,
     batchDiscount: 0.5, // $4.00 / $20.00
     pricingUrl: "https://developers.openai.com/api/docs/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "gpt-6.2-sol",
@@ -43,7 +43,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.1,
     batchDiscount: 0.5, // $1.00 / $5.00
     pricingUrl: "https://developers.openai.com/api/docs/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "gpt-6-luna",
@@ -56,7 +56,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.01,
     batchDiscount: 0.5, // $0.05 / $0.25
     pricingUrl: "https://developers.openai.com/api/docs/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
 
   // --- Anthropic (1M context at standard price, except Haiku 5.5) ---
@@ -71,7 +71,20 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.2,
     batchDiscount: 0.5, // $4.00 / $20.00
     pricingUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
+  },
+  {
+    id: "claude-opus-5-6",
+    provider: "anthropic",
+    displayName: "Claude Opus 5.6",
+    size: "flagship",
+    inputPerMTok: 4.0,
+    outputPerMTok: 20.0,
+    cacheWritePerMTok: 5.0, // 5m write; 1h write is $8.00
+    cacheReadPerMTok: 0.2,
+    batchDiscount: 0.5, // $2.00 / $10.00
+    pricingUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
+    checkedOn: "2026-12-23",
   },
   {
     id: "claude-opus-5-5",
@@ -84,7 +97,20 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.2,
     batchDiscount: 0.5, // $2.00 / $10.00
     pricingUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
+  },
+  {
+    id: "claude-sonnet-5-6",
+    provider: "anthropic",
+    displayName: "Claude Sonnet 5.6",
+    size: "mid",
+    inputPerMTok: 2.0,
+    outputPerMTok: 10.0,
+    cacheWritePerMTok: 2.5, // 5m write; 1h write is $4.00
+    cacheReadPerMTok: 0.1,
+    batchDiscount: 0.5, // $1.00 / $5.00
+    pricingUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
+    checkedOn: "2026-12-23",
   },
   {
     id: "claude-sonnet-5-5",
@@ -97,7 +123,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.1,
     batchDiscount: 0.5, // $1.00 / $5.00
     pricingUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "claude-haiku-5-5",
@@ -111,7 +137,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.01,
     batchDiscount: 0.5, // $0.05 / $0.25 (<= 100K)
     pricingUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
 
   // --- Google Gemini (Cloud Model Garden, global endpoint, <= 200K context) ---
@@ -129,7 +155,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.2,
     batchDiscount: 0.5, // $2.00 / $10.00 (Flex/Batch)
     pricingUrl: "https://cloud.google.com/model-garden/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "gemini-3.1-pro-preview",
@@ -142,7 +168,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.2,
     batchDiscount: 0.5, // $1.00 / $6.00
     pricingUrl: "https://cloud.google.com/model-garden/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "gemini-3.8-flash",
@@ -157,7 +183,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.15,
     batchDiscount: 0.5, // $0.75 / $3.75 at list
     pricingUrl: "https://cloud.google.com/model-garden/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "gemini-3.1-flash-lite",
@@ -171,7 +197,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.025,
     batchDiscount: 0.5, // $0.125 / $0.75
     pricingUrl: "https://cloud.google.com/model-garden/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
 
   // --- Mistral (global endpoint; regional inference adds 10%) ---
@@ -186,7 +212,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.07,
     batchDiscount: 0.5, // docs: batch API is a 50% discount
     pricingUrl: "https://docs.mistral.ai/inference/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "mistral-small-4",
@@ -199,7 +225,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: null, // no cached-input price listed
     batchDiscount: 0.5,
     pricingUrl: "https://docs.mistral.ai/inference/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "ministral-3-3b",
@@ -212,7 +238,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: null, // no cached-input price listed
     batchDiscount: 0.5,
     pricingUrl: "https://docs.mistral.ai/inference/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
 
   // --- DeepSeek (peak rates; off-peak is 50% off). Only two models are
@@ -228,7 +254,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.044,
     batchDiscount: null, // no batch API discount listed
     pricingUrl: "https://api-docs.deepseek.com/quick_start/pricing/",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "deepseek-flash",
@@ -241,7 +267,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.006,
     batchDiscount: null,
     pricingUrl: "https://api-docs.deepseek.com/quick_start/pricing/",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
 
   // --- Hosted open-weight models (Together AI serverless) ---
@@ -256,7 +282,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.2,
     batchDiscount: null, // Together batch discount is per-model and not stated as a %
     pricingUrl: "https://www.together.ai/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "together-nemotron-3-5-super-vl",
@@ -269,7 +295,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: 0.02,
     batchDiscount: null,
     pricingUrl: "https://www.together.ai/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
   {
     id: "together-qwen3-5-9b",
@@ -282,7 +308,7 @@ export const MODELS: ModelPricing[] = [
     cacheReadPerMTok: null, // no cached-input price listed
     batchDiscount: null,
     pricingUrl: "https://www.together.ai/pricing",
-    checkedOn: "2026-12-19",
+    checkedOn: "2026-12-23",
   },
 ];
 

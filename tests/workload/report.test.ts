@@ -86,7 +86,7 @@ describe("formatting and labels", () => {
     expect(formatListPrice({ inputPerMTok: 2, outputPerMTok: 10 })).toBe(
       "$2.00 in / $10.00 out per 1M tokens",
     );
-    expect(latestCheckedOn(MODELS)).toBe("2026-12-19");
+    expect(latestCheckedOn(MODELS)).toBe("2026-12-23");
     expect(TIER_LABELS[4]).toBe("Tier 4 · Basic");
     expect(Object.keys(LEVER_LABELS)).toEqual([
       "downgrade",
@@ -353,8 +353,8 @@ describe("lever chart text and assumptions", () => {
     expect(joined).toContain("90% at the cache-read price");
     expect(joined).toContain("50% for OpenAI, Anthropic, Google and Mistral");
     expect(joined).toContain("wait up to 24 hours");
-    expect(joined).toContain("19 Dec 2026");
-    expect(joined).toContain("(19 models)");
+    expect(joined).toContain("23 Dec 2026");
+    expect(joined).toContain("(21 models)");
     expect(joined).toContain("Long-context surcharges");
     expect(joined).toContain("DeepSeek off-peak pricing");
     expect(joined).toContain("no double-counting");
