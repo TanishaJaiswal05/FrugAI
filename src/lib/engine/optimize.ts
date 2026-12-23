@@ -96,8 +96,10 @@ export interface WorkloadOptimization {
 
 interface ModelCandidate {
   model: ModelPricing;
-  cost: number;
   tier: QualityTier;
+  portfolio: PortfolioPortion[];
+  /** Monthly cost of the whole plan after caching and batch. */
+  finalCost: number;
 }
 
 interface PortfolioPortion {
@@ -239,58 +241,57 @@ export function optimizeLineThroughBatch(
     notes.push("No requests in this line, so baseline and optimised cost are $0.");
   }
 
-  // --- Model selection: full downgrade vs partial routing (take the cheaper) ---
-  const downgradeCandidate = cheapestEligible(
+  // --- Model selection: keep, full downgrade or partial routing ---
+  // Plans are compared on their cost AFTER caching and batch, because a model
+  // with a slightly higher list price but cached-input pricing can be cheaper
+  // to run. Savings are still reported lever by lever from the list price.
+  const planCost = (portfolio: PortfolioPortion[]) =>
+    applyCachingAndBatch(line, portfolio, cacheWriteShare, minSavings).afterBatch;
+  const keepPlan: PortfolioPortion[] = [{ model: current, share: 1 }];
+  const keepCost = planCost(keepPlan);
+
+  const downgradeCandidate = bestCandidate(
     line,
     models,
     tiers,
     maxTier,
-    current.id,
+    current,
+    1,
+    planCost,
+    minSavings,
   );
-  const downgradeCost =
+
+  const canRoute = maxTier < 4 && routedShare > 0 && routedShare < 1;
+  const routingCandidate = canRoute
+    ? bestCandidate(
+        line,
+        models,
+        tiers,
+        Math.min(4, maxTier + 1) as QualityTier,
+        current,
+        routedShare,
+        planCost,
+        minSavings,
+      )
+    : null;
+
+  const downgradeWorks =
     downgradeCandidate != null &&
-    worthIt(baselineUsd - downgradeCandidate.cost, minSavings)
-      ? downgradeCandidate.cost
-      : null;
+    worthIt(keepCost - downgradeCandidate.finalCost, minSavings);
+  const routingWorks =
+    routingCandidate != null &&
+    worthIt(keepCost - routingCandidate.finalCost, minSavings);
 
-  let routingCandidate: ModelCandidate | null = null;
-  let routingCost: number | null = null;
-  if (maxTier < 4 && routedShare > 0 && routedShare < 1) {
-    const relaxedTier = Math.min(4, maxTier + 1) as QualityTier;
-    const candidate = cheapestEligible(
-      line,
-      models,
-      tiers,
-      relaxedTier,
-      current.id,
-    );
-    if (candidate != null) {
-      const blended =
-        baselineUsd * (1 - routedShare) + candidate.cost * routedShare;
-      if (worthIt(baselineUsd - blended, minSavings)) {
-        routingCandidate = candidate;
-        routingCost = blended;
-      }
-    }
-  }
-
-  let portfolio: PortfolioPortion[] = [{ model: current, share: 1 }];
-  let downgradeApplied = false;
-  let routingApplied = false;
-
-  if (
-    downgradeCost != null &&
-    (routingCost == null || downgradeCost <= routingCost + EPSILON)
-  ) {
-    portfolio = [{ model: downgradeCandidate!.model, share: 1 }];
-    downgradeApplied = true;
-  } else if (routingCost != null && routingCandidate != null) {
-    portfolio = [
-      { model: current, share: 1 - routedShare },
-      { model: routingCandidate.model, share: routedShare },
-    ];
-    routingApplied = true;
-  }
+  const downgradeApplied =
+    downgradeWorks &&
+    (!routingWorks ||
+      downgradeCandidate.finalCost <= routingCandidate.finalCost + EPSILON);
+  const routingApplied = routingWorks && !downgradeApplied;
+  const portfolio = downgradeApplied
+    ? downgradeCandidate.portfolio
+    : routingApplied
+      ? routingCandidate.portfolio
+      : keepPlan;
 
   // --- Step 1: downgrade ---
   const afterDowngrade = downgradeApplied
@@ -301,7 +302,7 @@ export function optimizeLineThroughBatch(
     : routingApplied
       ? `Skipped: partial routing to ${routingCandidate!.model.displayName} costs less than a full downgrade.`
       : downgradeCandidate != null
-        ? `Skipped: ${downgradeCandidate.model.displayName} would save less than $${minSavings.toFixed(2)}/month or is not cheaper.`
+        ? `Skipped: after caching and batch, ${downgradeCandidate.model.displayName} would not save at least $${minSavings.toFixed(2)}/month over staying on ${current.displayName}.`
         : `No cheaper model meets the "${line.quality}" quality bar for ${line.taskType}.`;
   const downgradeStep: LeverStep = {
     lever: "downgrade",
@@ -313,7 +314,7 @@ export function optimizeLineThroughBatch(
 
   // --- Step 2: routing ---
   const afterRouting = routingApplied
-    ? baselineUsd * (1 - routedShare) + routingCandidate!.cost * routedShare
+    ? portfolioListCost(line, portfolio)
     : afterDowngrade;
   const routingStep: LeverStep = {
     lever: "routing",
@@ -327,15 +328,15 @@ export function optimizeLineThroughBatch(
         : `No cheaper model within one quality tier, or routing would save less than $${minSavings.toFixed(2)}/month.`,
   };
 
-  // --- Step 3: caching (on the selected portfolio, using its own prices) ---
-  const cachingCandidate = portfolioCachedCost(
-    line,
-    portfolio,
-    cacheWriteShare,
-  );
-  const cachingSavings = afterRouting - cachingCandidate;
-  const cachingApplied = worthIt(cachingSavings, minSavings);
-  const afterCaching = cachingApplied ? cachingCandidate : afterRouting;
+  // --- Steps 3 and 4: caching, then batch (on the selected portfolio) ---
+  const {
+    cachingApplied,
+    cachingSavings,
+    afterCaching,
+    batchApplied,
+    batchSavings,
+    afterBatch,
+  } = applyCachingAndBatch(line, portfolio, cacheWriteShare, minSavings);
   const cachingStep: LeverStep = {
     lever: "caching",
     costBefore: afterRouting,
@@ -351,23 +352,6 @@ export function optimizeLineThroughBatch(
         ),
   };
 
-  // --- Step 4: batch (on the post-caching cost, or uncached if caching was skipped) ---
-  const batchCandidate = sum(
-    portfolio.map((portion) => {
-      const base = cachingApplied
-        ? cachedMonthlyCost(
-            line,
-            portion.model,
-            portion.share,
-            cacheWriteShare,
-          )
-        : baselineMonthlyCost(line, portion.model) * portion.share;
-      return batchMonthlyCost(base, portion.model, line.batchableShare);
-    }),
-  );
-  const batchSavings = afterCaching - batchCandidate;
-  const batchApplied = worthIt(batchSavings, minSavings);
-  const afterBatch = batchApplied ? batchCandidate : afterCaching;
   const batchStep: LeverStep = {
     lever: "batch",
     costBefore: afterCaching,
@@ -447,12 +431,12 @@ export function rankModelsForLine(
       tier,
       meetsQuality: tier != null && tier <= maxTier,
       baselineUsd: baselineMonthlyCost(line, model),
-      optimizedUsd: optimizedSingleModelCost(
+      optimizedUsd: applyCachingAndBatch(
         line,
-        model,
+        [{ model, share: 1 }],
         cacheWriteShare,
         minSavings,
-      ),
+      ).afterBatch,
       isCurrent: model.id === current.id,
     };
   });
@@ -476,58 +460,101 @@ function tierFor(
   return tiers[modelId]?.[taskType]?.tier;
 }
 
-/** Cheapest eligible model for this exact token mix, with deterministic ties. */
-function cheapestEligible(
+/**
+ * Best eligible model to take `share` of a line, judged on the final plan
+ * cost. Only models with a lower list cost than the current one qualify, so
+ * the downgrade and routing levers never show a negative saving.
+ */
+function bestCandidate(
   line: WorkloadLine,
   models: ModelPricing[],
   tiers: TierLookup,
   maxTier: QualityTier,
-  excludeModelId: string,
+  current: ModelPricing,
+  share: number,
+  planCost: (portfolio: PortfolioPortion[]) => number,
+  minSavings: number,
 ): ModelCandidate | null {
+  const currentListCost = baselineMonthlyCost(line, current);
   let best: ModelCandidate | null = null;
+
   for (const model of models) {
-    if (model.id === excludeModelId) continue;
+    if (model.id === current.id) continue;
     const tier = tierFor(tiers, model.id, line.taskType);
     if (tier == null || tier > maxTier) continue;
-    const cost = baselineMonthlyCost(line, model);
-    if (
-      best == null ||
-      cost < best.cost - EPSILON ||
-      (Math.abs(cost - best.cost) <= EPSILON &&
-        (tier < best.tier ||
-          (tier === best.tier && model.id < best.model.id)))
-    ) {
-      best = { model, cost, tier };
-    }
+    const listSavings =
+      (currentListCost - baselineMonthlyCost(line, model)) * share;
+    if (!worthIt(listSavings, minSavings)) continue;
+
+    const portfolio: PortfolioPortion[] =
+      share < 1
+        ? [
+            { model: current, share: 1 - share },
+            { model, share },
+          ]
+        : [{ model, share: 1 }];
+    const candidate = { model, tier, portfolio, finalCost: planCost(portfolio) };
+    if (best == null || isBetterCandidate(candidate, best)) best = candidate;
   }
   return best;
 }
 
+/** Lower final cost wins; ties go to the better tier, then the model id. */
+function isBetterCandidate(a: ModelCandidate, b: ModelCandidate): boolean {
+  if (Math.abs(a.finalCost - b.finalCost) > EPSILON) {
+    return a.finalCost < b.finalCost;
+  }
+  if (a.tier !== b.tier) return a.tier < b.tier;
+  return a.model.id < b.model.id;
+}
+
 /**
- * Cost for a single model with the caching and batch levers applied under the
- * same rules as optimizeLineThroughBatch: each lever only applies when it saves
- * at least minSavings, and when caching is skipped batch works on uncached cost.
+ * Caching, then batch, on a set of models. Each lever only applies when it
+ * saves at least minSavings; when caching is skipped, batch works on the
+ * uncached cost.
  */
-function optimizedSingleModelCost(
+function applyCachingAndBatch(
   line: WorkloadLine,
-  model: ModelPricing,
+  portfolio: PortfolioPortion[],
   cacheWriteShare: number,
   minSavings: number,
-): number {
-  const baseline = baselineMonthlyCost(line, model);
-  const cachingCandidate = cachedMonthlyCost(line, model, 1, cacheWriteShare);
-  const afterCaching = worthIt(baseline - cachingCandidate, minSavings)
-    ? cachingCandidate
-    : baseline;
+) {
+  const listCost = portfolioListCost(line, portfolio);
+  const cachedCost = portfolioCachedCost(line, portfolio, cacheWriteShare);
+  const cachingSavings = listCost - cachedCost;
+  const cachingApplied = worthIt(cachingSavings, minSavings);
+  const afterCaching = cachingApplied ? cachedCost : listCost;
 
-  const batchCandidate = batchMonthlyCost(
-    afterCaching,
-    model,
-    line.batchableShare,
+  const batchCost = sum(
+    portfolio.map(({ model, share }) => {
+      const base = cachingApplied
+        ? cachedMonthlyCost(line, model, share, cacheWriteShare)
+        : baselineMonthlyCost(line, model) * share;
+      return batchMonthlyCost(base, model, line.batchableShare);
+    }),
   );
-  return worthIt(afterCaching - batchCandidate, minSavings)
-    ? batchCandidate
-    : afterCaching;
+  const batchSavings = afterCaching - batchCost;
+  const batchApplied = worthIt(batchSavings, minSavings);
+
+  return {
+    cachingApplied,
+    cachingSavings,
+    afterCaching,
+    batchApplied,
+    batchSavings,
+    afterBatch: batchApplied ? batchCost : afterCaching,
+  };
+}
+
+function portfolioListCost(
+  line: WorkloadLine,
+  portfolio: PortfolioPortion[],
+): number {
+  return sum(
+    portfolio.map(
+      ({ model, share }) => baselineMonthlyCost(line, model) * share,
+    ),
+  );
 }
 
 function portfolioCachedCost(

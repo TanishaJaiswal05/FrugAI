@@ -453,7 +453,7 @@ describe("no double-counting", () => {
           line({
             modelId: "current",
             quality: "cheapest",
-            repeatedPrefixShare: 1,
+            repeatedPrefixShare: 0.5,
             batchableShare: 1,
             requestsPerMonth: 1,
           }),
