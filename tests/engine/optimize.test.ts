@@ -320,6 +320,45 @@ describe("caching and batch", () => {
     expect(result.optimizedMonthlyUsd).toBeCloseTo(10, 10);
   });
 
+  it("computes batch savings from uncached cost when caching is skipped", () => {
+    const writeCostly = model({
+      id: "write-costly",
+      inputPerMTok: 10,
+      cacheReadPerMTok: 1,
+      cacheWritePerMTok: 12.5,
+      batchDiscount: 0.5,
+    });
+    const result = optimizeWorkload(
+      {
+        lines: [
+          line({
+            modelId: "write-costly",
+            requestsPerMonth: 1,
+            repeatedPrefixShare: 1,
+            batchableShare: 1,
+          }),
+        ],
+      },
+      {
+        models: [writeCostly],
+        tiers: tiersFor({ "write-costly": 1 }),
+        ...NO_COMMITTED,
+      },
+    );
+
+    // One request can only write to cache at $12.50, more than $10 list input,
+    // so caching is skipped. Batch must then discount the uncached $10 to $5,
+    // not the $12.50 cache-write cost.
+    const caching = lineStep(result.lines[0], "caching");
+    expect(caching.costAfter).toBeCloseTo(10, 10);
+    expect(caching.savingsUsd).toBeCloseTo(0, 10);
+
+    const batch = lineStep(result.lines[0], "batch");
+    expect(batch.costAfter).toBeCloseTo(5, 10);
+    expect(batch.savingsUsd).toBeCloseTo(5, 10);
+    expect(result.optimizedMonthlyUsd).toBeCloseTo(5, 10);
+  });
+
   it("skips sub-cent caching on a tiny workload and reports already efficient", () => {
     const tinyCache = model({
       id: "tiny-cache",

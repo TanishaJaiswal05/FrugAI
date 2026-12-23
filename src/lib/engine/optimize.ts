@@ -351,11 +351,19 @@ export function optimizeLineThroughBatch(
         ),
   };
 
-  // --- Step 4: batch (on the post-caching cost) ---
-  const batchCandidate = portfolioBatchCost(
-    line,
-    portfolio,
-    cacheWriteShare,
+  // --- Step 4: batch (on the post-caching cost, or uncached if caching was skipped) ---
+  const batchCandidate = sum(
+    portfolio.map((portion) => {
+      const base = cachingApplied
+        ? cachedMonthlyCost(
+            line,
+            portion.model,
+            portion.share,
+            cacheWriteShare,
+          )
+        : baselineMonthlyCost(line, portion.model) * portion.share;
+      return batchMonthlyCost(base, portion.model, line.batchableShare);
+    }),
   );
   const batchSavings = afterCaching - batchCandidate;
   const batchApplied = worthIt(batchSavings, minSavings);
@@ -492,24 +500,6 @@ function portfolioCachedCost(
     portfolio.map((portion) =>
       cachedMonthlyCost(line, portion.model, portion.share, cacheWriteShare),
     ),
-  );
-}
-
-function portfolioBatchCost(
-  line: WorkloadLine,
-  portfolio: PortfolioPortion[],
-  cacheWriteShare: number,
-): number {
-  return sum(
-    portfolio.map((portion) => {
-      const cached = cachedMonthlyCost(
-        line,
-        portion.model,
-        portion.share,
-        cacheWriteShare,
-      );
-      return batchMonthlyCost(cached, portion.model, line.batchableShare);
-    }),
   );
 }
 
