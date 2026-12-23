@@ -90,6 +90,33 @@ describe("OpenAI-compatible LLM client", () => {
     expect(body).not.toHaveProperty("temperature");
   });
 
+  it("uses low reasoning effort for Groq gpt-oss models", async () => {
+    const { calls, fetchImpl } = captureFetch(
+      Response.json({ choices: [{ message: { content: "{}" } }] }),
+    );
+    const client = createLlmClient(
+      {
+        ...config,
+        baseUrl: "https://api.groq.com/openai/v1",
+        model: "openai/gpt-oss-120b",
+      },
+      fetchImpl,
+    );
+
+    await client.complete({ system: "s", user: "u" });
+
+    const body = JSON.parse(String(calls[0].init.body)) as Record<
+      string,
+      unknown
+    >;
+    expect(body).toMatchObject({
+      max_completion_tokens: LIMITS.maxOutputTokens,
+      reasoning_effort: "low",
+      temperature: 0,
+    });
+    expect(body).not.toHaveProperty("max_tokens");
+  });
+
   it("omits response_format when the provider does not support JSON mode", async () => {
     const { calls, fetchImpl } = captureFetch(
       Response.json({ choices: [{ message: { content: "{}" } }] }),

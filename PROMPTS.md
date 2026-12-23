@@ -174,13 +174,16 @@ The model's answer is never trusted directly:
   job (nightly ticket tagging) and deliberately uses `modelId: null`, so it
   does not anchor the model on a specific model id or on the support-bot
   scenario.
-- **Capped output, no hidden reasoning.** Extraction is a structural task.
-  On the OpenAI API the request sends `max_completion_tokens: 800` and
+- **Capped output, minimal reasoning.** Extraction is a structural task.
+  On the OpenAI API the request sends `max_completion_tokens: 2048` and
   `reasoning_effort: "none"`, because reasoning tokens count towards that cap
-  and could cut the JSON short. Other OpenAI-compatible servers get
-  `max_tokens: 800` and `temperature: 0`. Both use `response_format: { type:
-  "json_object" }` (switchable to `none` via `LLM_RESPONSE_FORMAT` for
-  providers without JSON mode).
+  and could cut the JSON short. Groq's `gpt-oss` models also hide reasoning
+  tokens inside the output cap and reject `reasoning_effort: "none"`, so they
+  get `max_completion_tokens: 2048`, `reasoning_effort: "low"` and
+  `temperature: 0`. Other OpenAI-compatible servers get `max_tokens: 2048` and
+  `temperature: 0`. All use `response_format: { type: "json_object" }`
+  (switchable to `none` via `LLM_RESPONSE_FORMAT` for providers without JSON
+  mode).
 
 ### What I tried that didn't work
 

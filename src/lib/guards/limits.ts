@@ -2,8 +2,11 @@
 export const LIMITS = {
   /** Max characters of plain-English workload description sent to the LLM. */
   maxIntakeChars: 1500,
-  /** Max tokens the LLM may generate for one intake call. */
-  maxOutputTokens: 800,
+  /**
+   * Max tokens the LLM may generate for one intake call. Includes hidden
+   * reasoning tokens on reasoning models, so it covers reasoning plus the JSON.
+   */
+  maxOutputTokens: 2048,
   /** LLM request timeout before falling back to the manual form. */
   llmTimeoutMs: 15_000,
   /** Per-IP rate limits. */

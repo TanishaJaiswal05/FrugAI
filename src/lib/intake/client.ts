@@ -59,15 +59,27 @@ const CompletionSchema = z.object({
 /**
  * OpenAI's current models count hidden reasoning tokens against the output cap
  * and deprecate max_tokens, so extraction there runs with reasoning off and no
- * custom temperature. Other OpenAI-compatible servers get the classic fields.
+ * custom temperature. Groq's gpt-oss models also hide reasoning tokens inside
+ * the output cap, but reject reasoning_effort "none", so they run at the lowest
+ * supported effort with max_completion_tokens. Other OpenAI-compatible servers
+ * get the classic fields.
  */
-function generationLimits(baseUrl: string) {
-  return new URL(baseUrl).hostname === "api.openai.com"
-    ? {
-        max_completion_tokens: LIMITS.maxOutputTokens,
-        reasoning_effort: "none",
-      }
-    : { max_tokens: LIMITS.maxOutputTokens, temperature: 0 };
+function generationLimits(baseUrl: string, model: string) {
+  const host = new URL(baseUrl).hostname;
+  if (host === "api.openai.com") {
+    return {
+      max_completion_tokens: LIMITS.maxOutputTokens,
+      reasoning_effort: "none",
+    };
+  }
+  if (host === "api.groq.com" && /gpt-oss/i.test(model)) {
+    return {
+      max_completion_tokens: LIMITS.maxOutputTokens,
+      reasoning_effort: "low",
+      temperature: 0,
+    };
+  }
+  return { max_tokens: LIMITS.maxOutputTokens, temperature: 0 };
 }
 
 export function createLlmClient(
@@ -92,7 +104,7 @@ export function createLlmClient(
               { role: "system", content: system },
               { role: "user", content: user },
             ],
-            ...generationLimits(config.baseUrl),
+            ...generationLimits(config.baseUrl, config.model),
             ...(config.responseFormat === "json_object"
               ? { response_format: { type: "json_object" } }
               : {}),

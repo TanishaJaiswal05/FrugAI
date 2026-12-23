@@ -10,7 +10,7 @@ flowchart LR
   RL --> LEN[Max 1,500 characters: reject, never truncate]
   LEN --> CAP[Daily cap: atomic reserve of worst-case cost]
   CAP -->|would exceed cap| PAUSED[503 paused: manual fallback]
-  CAP -->|reserved| LLM[LLM: JSON output, 15s timeout, max 800 tokens; route maxDuration 30s]
+  CAP -->|reserved| LLM[LLM: JSON output, 15s timeout, max 2048 tokens; route maxDuration 30s]
   LLM --> V[Zod validation + deterministic post-processing]
   V -->|ok| R[Review and edit screen: inferred badges, needs-input]
   V -->|fail / timeout / Redis down / unconfigured| F
@@ -55,7 +55,7 @@ flowchart LR
       503 `paused: true` without calling the LLM.
 4. **LLM call.** `src/lib/intake/client.ts` sends the system prompt (from
    `prompt.ts`) and the delimited description to an OpenAI-compatible
-   `/chat/completions` endpoint with an 800-token output cap
+   `/chat/completions` endpoint with a 2048-token output cap
    (`LIMITS.maxOutputTokens`), JSON mode where supported, and a 15-second `AbortController` timeout. Neither the key nor the user's text is
    ever logged. Prices are never sent.
 5. **Reconcile.** If the provider reports `usage`, the reservation is replaced
@@ -228,8 +228,8 @@ Nothing here depends on the LLM behaving.
 | Input length | 1,500 characters (`maxIntakeChars`) | Route, after rate limit | 413, manual fallback; never truncated |
 | Request body size | 16 KiB | Route, before JSON parse | 413, manual fallback |
 | Per-IP rate limit | 10 per hour (`intakePerIpPerHour`) | Redis Lua, fixed window | 429, manual fallback |
-| Max output tokens | 800 (`maxOutputTokens`) | `max_completion_tokens` on the OpenAI API, `max_tokens` elsewhere | Provider stops generating |
-| Reasoning / temperature | `reasoning_effort: "none"` on the OpenAI API; `temperature: 0` elsewhere | Request body | Hidden reasoning cannot use up the output cap |
+| Max output tokens | 2048 (`maxOutputTokens`, includes hidden reasoning tokens) | `max_completion_tokens` on the OpenAI API and Groq `gpt-oss`; `max_tokens` elsewhere | Provider stops generating |
+| Reasoning / temperature | `reasoning_effort: "none"` on the OpenAI API; `reasoning_effort: "low"` on Groq `gpt-oss` (Groq rejects `"none"`); `temperature: 0` elsewhere | Request body | Hidden reasoning cannot use up the output cap |
 | LLM timeout | 15 s (`llmTimeoutMs`) | `AbortController` in the client | 504, manual fallback; reservation kept |
 | Intake route duration | 30 s (`maxDuration`) | `src/app/api/intake/route.ts` | Leaves 15 s after the LLM timeout for the fallback response to finish |
 | Redis timeout | 2 s | `AbortSignal.timeout` in the REST client | Treated as Redis down; fail closed |
