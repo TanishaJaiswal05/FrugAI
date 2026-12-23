@@ -578,16 +578,21 @@ describe("committed capacity, honest zeroes and CTA", () => {
       { models: [lean], tiers: tiersFor({ lean: 1 }) },
     );
 
-    // $0.10 input + $0.01 output = $0.11, too small for committed capacity.
+    // $0.10 input + $0.01 output = $0.11. Committed capacity takes 20%,
+    // leaving $0.088, but total savings stay under $1 so the workload is still
+    // classified as already efficient.
     expect(result.baselineMonthlyUsd).toBeCloseTo(0.11, 10);
-    expect(result.totalSavingsUsd).toBeCloseTo(0, 10);
-    expect(result.optimizedMonthlyUsd).toBeCloseTo(0.11, 10);
+    expect(result.totalSavingsUsd).toBeCloseTo(0.022, 10);
+    expect(result.optimizedMonthlyUsd).toBeCloseTo(0.088, 10);
     expect(result.showMeterlineCta).toBe(false);
     expect(result.notes.join(" ")).toMatch(/already efficient/i);
-    expect(lineStep(result.lines[0], "committed").savingsUsd).toBeCloseTo(0, 10);
+    expect(lineStep(result.lines[0], "committed").savingsUsd).toBeCloseTo(
+      0.022,
+      10,
+    );
   });
 
-  it("applies 20% committed capacity only at or above the minimum monthly bill", () => {
+  it("applies 20% committed capacity to any positive remaining bill", () => {
     const pricey = model({ id: "pricey", inputPerMTok: 200, outputPerMTok: 0 });
     const options = { models: [pricey], tiers: tiersFor({ pricey: 1 }) };
 
@@ -607,8 +612,9 @@ describe("committed capacity, honest zeroes and CTA", () => {
     expect(above.optimizedMonthlyUsd).toBeCloseTo(160, 10);
     expect(above.totalSavingsUsd).toBeCloseTo(40, 10);
 
+    // A $50 bill is below the old $100 threshold but still gets the 20%.
     const cheap = model({ id: "cheap", inputPerMTok: 50, outputPerMTok: 0 });
-    const below = optimizeWorkload(
+    const belowOldMinimum = optimizeWorkload(
       {
         lines: [
           line({ modelId: "cheap", requestsPerMonth: 1, quality: "cheapest" }),
@@ -616,12 +622,30 @@ describe("committed capacity, honest zeroes and CTA", () => {
       },
       { models: [cheap], tiers: tiersFor({ cheap: 1 }) },
     );
-    expect(below.baselineMonthlyUsd).toBeCloseTo(50, 10);
-    expect(lineStep(below.lines[0], "committed").savingsUsd).toBeCloseTo(
-      0,
+    expect(belowOldMinimum.baselineMonthlyUsd).toBeCloseTo(50, 10);
+    expect(lineStep(belowOldMinimum.lines[0], "committed").savingsUsd).toBeCloseTo(
+      10,
       10,
     );
-    expect(below.totalSavingsUsd).toBeCloseTo(0, 10);
+    expect(belowOldMinimum.optimizedMonthlyUsd).toBeCloseTo(40, 10);
+    expect(belowOldMinimum.totalSavingsUsd).toBeCloseTo(10, 10);
+
+    // A zero bill has nothing left to discount.
+    const zero = optimizeWorkload(
+      {
+        lines: [
+          line({
+            modelId: "cheap",
+            requestsPerMonth: 0,
+            quality: "cheapest",
+          }),
+        ],
+      },
+      { models: [cheap], tiers: tiersFor({ cheap: 1 }) },
+    );
+    expect(zero.baselineMonthlyUsd).toBeCloseTo(0, 10);
+    expect(lineStep(zero.lines[0], "committed").savingsUsd).toBeCloseTo(0, 10);
+    expect(zero.totalSavingsUsd).toBeCloseTo(0, 10);
   });
 
   it("shows the Meterline CTA once monthly savings reach $1,000", () => {

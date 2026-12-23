@@ -2,7 +2,6 @@ import {
   METERLINE_CTA_SAVINGS_USD,
   MIN_LEVER_SAVINGS_USD,
   COMMITTED_DISCOUNT,
-  COMMITTED_MIN_MONTHLY_USD,
   CACHE_WRITE_SHARE,
   QUALITY_MAX_TIER,
   ROUTING_ROUTED_SHARE,
@@ -260,13 +259,12 @@ export function leverChartText(
 export function assumptionLines(models: ModelPricing[] = MODELS): string[] {
   const checked = latestCheckedOn(models);
   const committedPct = Math.round(COMMITTED_DISCOUNT * 100);
-  const committedMin = COMMITTED_MIN_MONTHLY_USD;
   const routedPct = Math.round(ROUTING_ROUTED_SHARE * 100);
   const keptPct = 100 - routedPct;
   const writePct = Math.round(CACHE_WRITE_SHARE * 100);
   const readPct = 100 - writePct;
   return [
-    `Committed capacity (the Meterline assumption): ${committedPct}% off the bill remaining after the other levers, modelled only when that remaining bill is at least $${committedMin}/month.`,
+    `Committed capacity (the Meterline assumption): ${committedPct}% off the bill remaining after the other levers whenever that remaining bill is positive.`,
     `Routing: ${routedPct}% of a line's requests go to a cheaper model up to one quality tier more permissive than the chosen bar, and ${keptPct}% stay on the current model; used only when the blend beats both no change and a full downgrade.`,
     `Caching: ${writePct}% of repeated-prefix tokens are billed at the cache-write price and ${readPct}% at the cache-read price; below 10 requests/month at least one write per request is assumed, and models without a published cache price get no caching saving.`,
     "Batch: the batchable share (requests that can wait up to 24 hours) is discounted at the selected model's published batch rate — 50% for OpenAI, Anthropic, Google and Mistral; none is modelled for DeepSeek or Together AI because none is stated as a rate.",

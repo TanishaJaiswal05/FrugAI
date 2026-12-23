@@ -203,9 +203,9 @@ describe("workload report", () => {
       savingsBand(lean.optimization.baselineMonthlyUsd, lean.optimization.totalSavingsUsd),
     ).toBe("already_efficient");
     expect(lean.lines[0].recommendedChange).toBe(
-      "Keep Ministral 3 (3B); no material saving found",
+      "Keep Ministral 3 (3B); use committed capacity",
     );
-    expect(lean.lines[0].reason).toContain("no cheaper qualifying model or lever clears $0.01/month");
+    expect(lean.lines[0].reason).toContain("applying committed capacity produces the saving");
   });
 });
 
@@ -345,7 +345,8 @@ describe("lever chart text and assumptions", () => {
   it("states the assumptions, thresholds, check date and excluded fees", () => {
     const joined = assumptionLines().join("\n");
     expect(joined).toContain("20% off the bill remaining after the other levers");
-    expect(joined).toContain("at least $100/month");
+    expect(joined).toContain("whenever that remaining bill is positive");
+    expect(joined).not.toContain("$100/month");
     expect(joined).toContain("70% of a line's requests");
     expect(joined).toContain("30% stay on the current model");
     expect(joined).toContain("10% of repeated-prefix tokens");

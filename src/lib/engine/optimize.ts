@@ -10,7 +10,6 @@ import { MODEL_TIERS } from "../pricing/tiers";
 import {
   CACHE_WRITE_SHARE,
   COMMITTED_DISCOUNT,
-  COMMITTED_MIN_MONTHLY_USD,
   LEVER_ORDER,
   METERLINE_CTA_SAVINGS_USD,
   MIN_LEVER_SAVINGS_USD,
@@ -44,8 +43,6 @@ export interface EngineOptions {
   cacheWriteShare?: number;
   /** Default COMMITTED_DISCOUNT (0.2). */
   committedDiscount?: number;
-  /** Default COMMITTED_MIN_MONTHLY_USD (100). */
-  committedMinMonthlyUsd?: number;
   /** Default METERLINE_CTA_SAVINGS_USD (1000). */
   meterlineCtaThresholdUsd?: number;
   /** Default MIN_LEVER_SAVINGS_USD (0.01). */
@@ -120,8 +117,6 @@ export function optimizeWorkload(
   const committedDiscount = clamp01(
     options.committedDiscount ?? COMMITTED_DISCOUNT,
   );
-  const committedMin =
-    options.committedMinMonthlyUsd ?? COMMITTED_MIN_MONTHLY_USD;
   const ctaThreshold =
     options.meterlineCtaThresholdUsd ?? METERLINE_CTA_SAVINGS_USD;
 
@@ -133,10 +128,7 @@ export function optimizeWorkload(
   const totalPreCommitted = sum(
     drafts.map((draft) => last(draft.steps).costAfter),
   );
-  const committedApplies =
-    committedDiscount > 0 &&
-    totalPreCommitted > 0 &&
-    totalPreCommitted >= committedMin;
+  const committedApplies = committedDiscount > 0 && totalPreCommitted > 0;
   const totalCommittedSavings = committedApplies
     ? totalPreCommitted * committedDiscount
     : 0;
@@ -154,8 +146,10 @@ export function optimizeWorkload(
       costAfter: afterCommitted,
       savings: allocated,
       note: committedApplies
-        ? `Meterline committed capacity: ${percent(committedDiscount)} off the remaining bill (qualifies at $${committedMin}/month or more).`
-        : `No committed-capacity discount: remaining bill is below the assumed $${committedMin}/month minimum.`,
+        ? `Meterline committed capacity: ${percent(committedDiscount)} off the remaining bill.`
+        : totalPreCommitted > 0
+          ? "No committed-capacity discount applied."
+          : "No committed-capacity discount: no remaining monthly bill.",
     };
 
     return {
