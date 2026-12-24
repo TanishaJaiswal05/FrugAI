@@ -23,7 +23,7 @@ create table if not exists public.reports (
 
 create table if not exists public.leads (
   id uuid primary key default gen_random_uuid(),
-  kind text not null check (kind in ('meterline', 'price_drop')),
+  kind text not null check (kind in ('meterline', 'price_drop', 'save_report')),
   email text not null check (char_length(email) between 3 and 254),
   name text check (name is null or char_length(name) <= 100),
   company text check (company is null or char_length(company) <= 120),

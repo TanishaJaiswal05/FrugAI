@@ -1,6 +1,8 @@
 import Link from "next/link";
+import ShareButtons from "@/components/ShareButtons";
 import { MODELS } from "@/lib/pricing/models";
 import type { PublicReport } from "@/lib/reports/public";
+import { readSiteUrl } from "@/lib/site";
 import {
   LEVER_LABELS,
   PROVIDER_LABELS,
@@ -384,6 +386,33 @@ export default function PublicReportView({ report }: { report: PublicReport }) {
             </div>
           </article>
         ))}
+      </section>
+
+      <section
+        aria-labelledby="public-next-heading"
+        className="rounded-3xl border-2 border-forest-deep bg-lime p-5 text-forest-deep shadow-[6px_6px_0_var(--color-forest-deep)] sm:p-7"
+      >
+        <h2
+          id="public-next-heading"
+          className="font-display text-2xl font-bold sm:text-3xl"
+        >
+          What would your bill look like?
+        </h2>
+        <p className="mt-2 max-w-2xl text-base leading-relaxed">
+          Describe your workload in a sentence and get the same breakdown. Free,
+          no signup.
+        </p>
+        <Link
+          href="/#workload"
+          className="mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest-deep px-6 py-3 text-base font-bold text-white transition-colors hover:bg-forest"
+        >
+          Price my own workload
+          <span aria-hidden="true">→</span>
+        </Link>
+        <ShareButtons
+          url={`${readSiteUrl()}/report/${report.id}`}
+          optimization={optimization}
+        />
       </section>
 
       <section

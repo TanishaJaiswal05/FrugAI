@@ -62,6 +62,23 @@ describe("lead email templates", () => {
     expect(email.html).toContain("20% off");
   });
 
+  it("builds a saved-report email with the savings and report link", () => {
+    const reportId = "77777777-7777-4777-8777-777777777777";
+    const email = buildLeadEmail({
+      kind: "save_report",
+      reportId,
+      summary: SUMMARY,
+      siteUrl: SITE,
+    });
+
+    expect(email.subject).toBe("Your LLM savings report: $722.73/month");
+    for (const body of [email.text, email.html]) {
+      expect(body).toContain(`${SITE}/report/${reportId}`);
+      expect(body).toContain("$8,672.76/year");
+      expect(body).not.toContain("Meterline");
+    }
+  });
+
   it("escapes untrusted fields in the HTML body", () => {
     const email = buildLeadEmail({
       kind: "meterline",

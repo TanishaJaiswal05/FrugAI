@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { StrictWorkloadSchema } from "../schemas";
 
-export const LEAD_KINDS = ["meterline", "price_drop"] as const;
+export const LEAD_KINDS = ["meterline", "price_drop", "save_report"] as const;
 export type LeadKind = (typeof LEAD_KINDS)[number];
 
 export const MONTHLY_LLM_SPEND_BANDS = [

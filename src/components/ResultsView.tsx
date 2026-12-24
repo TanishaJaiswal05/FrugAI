@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import SaveReportForm from "@/components/SaveReportForm";
+import ShareButtons from "@/components/ShareButtons";
 import {
   useMemo,
   useState,
@@ -13,7 +15,9 @@ import {
   isValidEmail,
   type MonthlyLlmSpendBand,
 } from "@/lib/leads/schema";
+import { postJson, submitLead } from "@/lib/leads/submit";
 import { MODELS } from "@/lib/pricing/models";
+import type { WorkloadOptimization } from "@/lib/engine";
 import type { WorkloadLine } from "@/lib/types";
 import { validateDraft } from "@/lib/workload/form";
 import {
@@ -42,63 +46,6 @@ import { loadStoredDraft } from "@/lib/workload/storage";
 const emptySubscribe = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
-
-type LeadSubmitResult =
-  | { ok: true; emailSent: boolean }
-  | { ok: false; message: string };
-
-async function postJson<T>(url: string, payload: unknown): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15_000);
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
-    let body: unknown = null;
-    try {
-      body = await response.json();
-    } catch {
-      body = null;
-    }
-    if (!response.ok) {
-      const message =
-        typeof body === "object" &&
-        body !== null &&
-        typeof (body as { message?: unknown }).message === "string"
-          ? (body as { message: string }).message
-          : "Something went wrong. Please try again in a moment.";
-      return { ok: false, message } as unknown as T;
-    }
-    return body as T;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function submitLead(payload: unknown): Promise<LeadSubmitResult> {
-  try {
-    const result = await postJson<
-      { ok?: boolean; emailSent?: boolean; message?: string }
-    >("/api/leads", payload);
-    if (result && result.ok === true) {
-      return { ok: true, emailSent: Boolean(result.emailSent) };
-    }
-    return {
-      ok: false,
-      message:
-        result?.message ?? "Something went wrong. Please try again in a moment.",
-    };
-  } catch {
-    return {
-      ok: false,
-      message:
-        "We couldn't reach the server. Check your connection and try again.",
-    };
-  }
-}
 
 type LoadedState =
   | { status: "empty" }
@@ -329,8 +276,13 @@ function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
 
       <ShareReportPanel
         workload={workload}
+        optimization={optimization}
         onReportCreated={(id) => setReportId(id)}
       />
+
+      {!smallOrEfficient ? (
+        <SaveReportForm workload={workload} reportId={reportId ?? undefined} />
+      ) : null}
 
       {optimization.showMeterlineCta ? (
         <MeterlineCta
@@ -507,9 +459,11 @@ function ResultsReport({ workload }: { workload: { lines: WorkloadLine[] } }) {
 
 function ShareReportPanel({
   workload,
+  optimization,
   onReportCreated,
 }: {
   workload: { lines: WorkloadLine[] };
+  optimization: WorkloadOptimization;
   onReportCreated: (id: string) => void;
 }) {
   const [pending, setPending] = useState(false);
@@ -648,6 +602,7 @@ function ShareReportPanel({
           {copyError ? (
             <p className="mt-2 text-sm font-medium text-danger">{copyError}</p>
           ) : null}
+          <ShareButtons url={share.url} optimization={optimization} />
         </div>
       ) : null}
     </section>

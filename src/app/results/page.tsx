@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Your LLM savings estimate · FrugAI",
   description:
     "Current monthly cost, optimized monthly cost, annual savings and the five levers behind your LLM bill estimate.",
+  // Results exist only in the visitor's browser, so there is nothing to index.
+  robots: { index: false, follow: true },
 };
 
 export default function ResultsPage() {

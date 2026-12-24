@@ -182,6 +182,36 @@ describe("POST /api/leads", () => {
     );
   });
 
+  it("saves a report by email with optional company details", async () => {
+    const { deps, store, email } = setup();
+    const response = await createLeadHandler(deps)(
+      makeRequest({
+        kind: "save_report",
+        email: "founder@example.com",
+        company: "Acme",
+        monthlyLlmSpendBand: "100_999",
+        workload: defaultWorkload(),
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(store.calls).toEqual(["report", "lead"]);
+    // The public row never receives contact details.
+    expect(store.reports[0]).toEqual({
+      id: REPORT_ID,
+      workload: defaultWorkload(),
+    });
+    expect(store.leads[0]).toMatchObject({
+      kind: "save_report",
+      company: "Acme",
+      monthlyLlmSpendBand: "100_999",
+      reportId: REPORT_ID,
+    });
+    expect(email.messages[0].text).toContain(
+      `https://frugai.example/report/${REPORT_ID}`,
+    );
+  });
+
   it("keeps the saved lead and reports emailSent false when Resend fails", async () => {
     const { deps, store, email } = setup();
     email.failNext = true;

@@ -79,6 +79,25 @@ export function buildLeadEmail(input: LeadEmailInput): LeadEmailContent {
     };
   }
 
+  if (input.kind === "save_report") {
+    const text = [
+      greeting,
+      "",
+      "Here is the FrugAI report you saved.",
+      "",
+      summary,
+      "",
+      `Open the report: ${link}`,
+      "",
+      SAVE_REPORT_FOOTER,
+    ].join("\n");
+    return {
+      subject: `Your LLM savings report: ${formatUsd(input.summary.totalSavingsUsd)}/month`,
+      text,
+      html: renderSaveReportHtml(greeting, summary, link),
+    };
+  }
+
   const subject = "Your FrugAI estimate and Meterline follow-up";
   const committedPct = Math.round(COMMITTED_DISCOUNT * 100);
   const assumptionNote = `Committed-capacity pricing is a modelled assumption (${committedPct}% off the bill remaining after the other levers), not a provider quote. Meterline will confirm real terms directly.`;
@@ -107,6 +126,28 @@ export function buildLeadEmail(input: LeadEmailInput): LeadEmailContent {
       linkLead,
     ),
   };
+}
+
+const SAVE_REPORT_FOOTER =
+  "Numbers are estimates from published list prices, not a provider quote, and are recalculated if prices change. Anyone with the link can see the workload and savings, but not your email. To have your details removed, reply to this email.";
+
+function renderSaveReportHtml(
+  greeting: string,
+  summary: string,
+  link: string,
+): string {
+  return `<!doctype html>
+<html lang="en">
+  <body style="margin:0;background:#f3efe4;color:#162119;font-family:Arial,Helvetica,sans-serif;padding:24px">
+    <div style="max-width:560px;margin:0 auto;background:#fffdf6;border:1px solid #d7d1c2;border-radius:16px;padding:24px">
+      <p style="margin:0 0 16px;font-size:16px">${escapeHtml(greeting)}</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Here is the FrugAI report you saved.</p>
+      <p style="margin:0 0 16px;padding:12px 14px;background:#e3f0e6;border-radius:10px;font-size:15px;line-height:1.6">${escapeHtml(summary)}</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6"><a href="${escapeHtml(link)}" style="color:#0d4630;font-weight:bold">Open the report</a></p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#44534a">${escapeHtml(SAVE_REPORT_FOOTER)}</p>
+    </div>
+  </body>
+</html>`;
 }
 
 function renderPriceDropHtml(
