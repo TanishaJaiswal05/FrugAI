@@ -20,6 +20,7 @@ import {
   leverChartText,
   savingsBand,
 } from "@/lib/workload/report";
+import { allocateCents } from "@/lib/workload/cents";
 
 /**
  * Read-only public report rendered on the server from the stored workload.
@@ -36,8 +37,13 @@ export default function PublicReportView({ report }: { report: PublicReport }) {
   );
   const annualUsd = annualSavingsUsd(optimization.totalSavingsUsd);
   const savingsPct = Math.round(optimization.savingsPct * 100);
+  // Display-only cent allocation so the shown lever bars add up to the shown total.
+  const leverShownUsd = allocateCents(
+    optimization.levers.map((lever) => lever.savingsUsd),
+    optimization.totalSavingsUsd,
+  );
   const chartText = leverChartText(
-    optimization.levers,
+    optimization.levers.map((lever, i) => ({ ...lever, savingsUsd: leverShownUsd[i] })),
     optimization.totalSavingsUsd,
   );
   const maxLeverSaving = Math.max(
@@ -173,7 +179,7 @@ export default function PublicReportView({ report }: { report: PublicReport }) {
             Marginal monthly savings by lever for this workload.
           </figcaption>
           <div role="img" aria-label={chartText} className="space-y-3">
-            {optimization.levers.map((lever) => {
+            {optimization.levers.map((lever, leverIndex) => {
               const width =
                 maxLeverSaving > 0 && lever.savingsUsd > 0
                   ? Math.max((lever.savingsUsd / maxLeverSaving) * 100, 3)
@@ -193,7 +199,7 @@ export default function PublicReportView({ report }: { report: PublicReport }) {
                     />
                   </span>
                   <span className="text-right font-mono text-sm font-semibold tabular-nums text-ink">
-                    {formatUsd(lever.savingsUsd)}
+                    {formatUsd(leverShownUsd[leverIndex])}
                   </span>
                 </div>
               );
