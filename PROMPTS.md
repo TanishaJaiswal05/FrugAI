@@ -31,7 +31,7 @@ FIELDS
 - label: required, 1-80 characters, a short name for the job.
 - modelId: an exact id from KNOWN MODELS, or null. Never invent an id. If the description names a family or class that is not listed, for example "GPT-4-class", use null.
 - requestsPerMonth: integer >= 0. Convert "40k" to 40000 and "2 million" to 2000000.
-- requestsPerMonth from other periods: a daily total times 30, a working-day total times 22, a weekly total times 4.33, a yearly total divided by 12; round to an integer and list it in inferred. A stated volume is the total for the whole team. Multiply by the number of people or customers only when the description says "each" or "per person". "25 engineers, 60 PRs per working day" is 60 x 22 = 1320, not 25 x 60 x 22.
+- requestsPerMonth from other periods: a daily total times 30, a working-day total times 22, a weekly total times 4.33, a yearly total divided by 12; round to an integer and list it in inferred. "Nightly", "every night", "per day" and "each day" mean a daily total: "10k documents every night" is 10000 x 30 = 300000. A stated volume is the total for the whole team. Multiply by the number of people or customers only when the description says "each" or "per person". "25 engineers, 60 PRs per working day" is 60 x 22 = 1320, not 25 x 60 x 22.
 - avgInputTokens: integer >= 0 per request. Only estimate when the description gives a size or a clear basis. "Long system prompt" on its own is not a number.
 - avgOutputTokens: integer >= 0 per request. Same rule.
 - taskType: one of "chat", "classification_extraction", "summarisation", "code_generation", "rag_qa", "agentic", or null.
@@ -69,8 +69,8 @@ KNOWN MODELS (use the id, not the display name)
 - together-qwen3-5-9b — Qwen3.5 9B (Together AI) (open-weight, small)
 
 EXAMPLE
-Input: <<<DESCRIPTION>>>Nightly job tags 200k support tickets with a cheap model. Each ticket is about 800 input tokens and 20 output tokens.<<<END DESCRIPTION>>>
-Output: {"lines":[{"label":"Nightly ticket tagging","modelId":null,"requestsPerMonth":200000,"avgInputTokens":800,"avgOutputTokens":20,"taskType":"classification_extraction","quality":"cheapest","repeatedPrefixShare":null,"batchableShare":1,"inferred":["batchableShare"]}]}
+Input: <<<DESCRIPTION>>>Every night a job tags about 7k new support tickets with a cheap model. Each ticket is about 800 input tokens and 20 output tokens.<<<END DESCRIPTION>>>
+Output: {"lines":[{"label":"Nightly ticket tagging","modelId":null,"requestsPerMonth":210000,"avgInputTokens":800,"avgOutputTokens":20,"taskType":"classification_extraction","quality":"cheapest","repeatedPrefixShare":null,"batchableShare":1,"inferred":["requestsPerMonth","batchableShare"]}]}
 
 Return JSON only.
 ```
@@ -213,12 +213,21 @@ JSON, in 1.1-2.8 s.
   the AI's answer, so the fix is in code: "Use typical values" adds
   fixed starting values marked "Assumed", with unknown caching and batch shares
   set to 0%.
+- **Nightly volume read as monthly.** In a later live run on 2026-12-24,
+  "We also summarise 10k documents every night" came back as 10,000
+  requests/month with nothing marked inferred, instead of 300,000. The
+  worked example caused it: "Nightly job tags 200k support tickets" mapped to
+  200,000 a month, which contradicted the daily x30 rule. The example now
+  states a per-night volume (7k a night = 210,000 a month, marked inferred),
+  and the rule names "nightly", "every night", "per day" and "each day" as
+  daily totals. A test checks that the example's numbers follow the rule.
 
 ### Version history
 
 | Version | Date | Prompt change | Input that broke it | What changed next |
 |---|---|---|---|---|
 | v1 | 2026-12-21 | First version: schema-shaped output, null-over-guess, `inferred`, delimited description | "25 engineers, roughly 60 PRs per working day" (live run, 2026-12-24) | Period-conversion and team-total rules |
-| v2 | 2026-12-24 | Added the volume-conversion rule and counter-example | None yet: the v1 input returned 1,320 in two live runs on 2026-12-24. This is weak evidence, because v2 contains that input as an example | Test "each" and "per person" wording with different numbers |
+| v2 | 2026-12-24 | Added the volume-conversion rule and counter-example | "We also summarise 10k documents every night" returned 10,000/month (live run, 2026-12-24) | Per-night example and named daily words |
+| v3 | 2026-12-24 | Example rewritten as 7k a night = 210,000/month (inferred); "nightly", "every night", "per day", "each day" named as daily totals | None yet: the v2 input returned 300,000 marked inferred in 3 of 3 local runs; "A nightly batch job tags 200k tickets a month" stayed 200,000 and the 25-engineer input stayed 1,320 | Test weekly and "per customer" wording |
 
-The prompt currently in `src/lib/intake/prompt.ts` is v2.
+The prompt currently in `src/lib/intake/prompt.ts` is v3.

@@ -14,6 +14,23 @@ describe("intake prompt", () => {
     expect(INTAKE_SYSTEM_PROMPT).toContain("60 x 22 = 1320");
   });
 
+  it("treats nightly and daily volumes as per-day totals", () => {
+    expect(INTAKE_SYSTEM_PROMPT).toMatch(/"nightly".*daily total/i);
+  });
+
+  it("has a worked example whose volume follows its own period rule", () => {
+    const example = /EXAMPLE\nInput: .*?about ([\d.]+)k new[^\n]*\nOutput: (\{.*\})/.exec(
+      INTAKE_SYSTEM_PROMPT,
+    );
+    expect(example).not.toBeNull();
+    const perNight = Number(example![1]) * 1000;
+    const output = JSON.parse(example![2]) as {
+      lines: { requestsPerMonth: number; inferred: string[] }[];
+    };
+    expect(output.lines[0].requestsPerMonth).toBe(perNight * 30);
+    expect(output.lines[0].inferred).toContain("requestsPerMonth");
+  });
+
   it("lists every allowed enum value", () => {
     for (const task of TASK_TYPES) {
       expect(INTAKE_SYSTEM_PROMPT).toContain(`"${task}"`);

@@ -489,7 +489,7 @@ export default function IntakeAssistant({
                 setMessage(null);
               }
             }}
-            placeholder="We run a support bot on GPT-6.2 Sol, about 40k chats a month, plus a nightly job that tags 200k tickets."
+            placeholder="We run a support bot on GPT-6.2 Sol, about 40k chats a month, plus a nightly job that tags 200k tickets a month."
             className={inputClass(overLimit, "mt-2 min-h-28 resize-y")}
           />
           <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

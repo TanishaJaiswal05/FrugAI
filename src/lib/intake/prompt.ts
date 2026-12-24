@@ -52,7 +52,7 @@ FIELDS
 - label: required, ${WORKLOAD_LIMITS.label.minLength}-${WORKLOAD_LIMITS.label.maxLength} characters, a short name for the job.
 - modelId: an exact id from KNOWN MODELS, or null. Never invent an id. If the description names a family or class that is not listed, for example "GPT-4-class", use null.
 - requestsPerMonth: integer >= 0. Convert "40k" to 40000 and "2 million" to 2000000.
-- requestsPerMonth from other periods: a daily total times 30, a working-day total times 22, a weekly total times 4.33, a yearly total divided by 12; round to an integer and list it in inferred. A stated volume is the total for the whole team. Multiply by the number of people or customers only when the description says "each" or "per person". "25 engineers, 60 PRs per working day" is 60 x 22 = 1320, not 25 x 60 x 22.
+- requestsPerMonth from other periods: a daily total times 30, a working-day total times 22, a weekly total times 4.33, a yearly total divided by 12; round to an integer and list it in inferred. "Nightly", "every night", "per day" and "each day" mean a daily total: "10k documents every night" is 10000 x 30 = 300000. A stated volume is the total for the whole team. Multiply by the number of people or customers only when the description says "each" or "per person". "25 engineers, 60 PRs per working day" is 60 x 22 = 1320, not 25 x 60 x 22.
 - avgInputTokens: integer >= 0 per request. Only estimate when the description gives a size or a clear basis. "Long system prompt" on its own is not a number.
 - avgOutputTokens: integer >= 0 per request. Same rule.
 - taskType: one of ${quoted(TASK_TYPES)}, or null.
@@ -70,8 +70,8 @@ KNOWN MODELS (use the id, not the display name)
 ${modelCatalogue()}
 
 EXAMPLE
-Input: ${DESCRIPTION_OPEN}Nightly job tags 200k support tickets with a cheap model. Each ticket is about 800 input tokens and 20 output tokens.${DESCRIPTION_CLOSE}
-Output: {"lines":[{"label":"Nightly ticket tagging","modelId":null,"requestsPerMonth":200000,"avgInputTokens":800,"avgOutputTokens":20,"taskType":"classification_extraction","quality":"cheapest","repeatedPrefixShare":null,"batchableShare":1,"inferred":["batchableShare"]}]}
+Input: ${DESCRIPTION_OPEN}Every night a job tags about 7k new support tickets with a cheap model. Each ticket is about 800 input tokens and 20 output tokens.${DESCRIPTION_CLOSE}
+Output: {"lines":[{"label":"Nightly ticket tagging","modelId":null,"requestsPerMonth":210000,"avgInputTokens":800,"avgOutputTokens":20,"taskType":"classification_extraction","quality":"cheapest","repeatedPrefixShare":null,"batchableShare":1,"inferred":["requestsPerMonth","batchableShare"]}]}
 
 Return JSON only.`;
 }
