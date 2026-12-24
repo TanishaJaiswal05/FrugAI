@@ -80,15 +80,15 @@ export function fillTypicalValues(line: ReviewLine): ReviewLine {
 }
 
 export const REVIEW_FIELD_LABELS: Record<ReviewField, string> = {
-  label: "Line name",
+  label: "Name",
   modelId: "Current model",
   requestsPerMonth: "Requests per month",
-  avgInputTokens: "Avg input tokens / request",
-  avgOutputTokens: "Avg output tokens / request",
+  avgInputTokens: "Input tokens per request",
+  avgOutputTokens: "Output tokens per request",
   taskType: "Task type",
-  quality: "Quality requirement",
-  repeatedPrefixShare: "Repeated prefix share (%)",
-  batchableShare: "Batchable requests (%)",
+  quality: "Quality needed",
+  repeatedPrefixShare: "Repeated input",
+  batchableShare: "Can be batched",
 };
 
 export const INFERRED_EXPLANATIONS: Record<IntakeField, string> = {

@@ -136,8 +136,8 @@ describe("workload report", () => {
     expect(lineReport.recommendedChange).toBe(
       "Route 70% to Claude Haiku 5.5, keep 30% on GPT-6.2 Sol",
     );
-    expect(lineReport.reason).toContain("Routing 70% of chat requests to Claude Haiku 5.5");
-    expect(lineReport.reason).toContain("one quality tier more permissive than your good-enough bar");
+    expect(lineReport.reason).toContain("takes only the easier 70% of requests");
+    expect(lineReport.reason).toContain("one quality tier below your good-enough bar");
     expect(lineReport.reason.endsWith(".")).toBe(true);
   });
 
@@ -155,12 +155,12 @@ describe("workload report", () => {
         report.lines[0].line,
         options.find((o) => o.isCurrent),
       );
-      expect(tradeoff.length).toBeGreaterThan(20);
+      expect(tradeoff.length).toBeGreaterThan(0);
       expect(tradeoff.endsWith(".")).toBe(true);
     }
     const current = options.find((o) => o.isCurrent)!;
     expect(describeTradeoff(current, report.lines[0].line, current)).toContain(
-      "no migration needed",
+      "No migration needed",
     );
   });
 
@@ -168,11 +168,11 @@ describe("workload report", () => {
     const report = buildWorkloadReport(exampleWorkload("rag-assistant"));
     const summaries = report.lines[1];
     expect(summaries.recommendedChange).toMatch(/^Switch to /);
-    expect(summaries.reason).toMatch(/^Switching from Gemini 3\.8 Flash to /);
-    expect(summaries.reason).toContain("meeting your cheapest bar");
+    expect(summaries.reason).toMatch(/^Ministral 3 \(3B\) meets /);
+    expect(summaries.reason).toContain("meets your cheapest bar");
     const qa = report.lines[0];
     expect(qa.optimization.selectedModels).toHaveLength(2);
-    expect(qa.reason).toContain("one quality tier more permissive than your frontier bar");
+    expect(qa.reason).toContain("one quality tier below your frontier bar");
   });
 
   it("shows the Meterline CTA for the large support example and stays honest on small bills", () => {
@@ -193,8 +193,8 @@ describe("workload report", () => {
     expect(
       savingsBand(small.optimization.baselineMonthlyUsd, small.optimization.totalSavingsUsd),
     ).toBe("small");
-    expect(small.lines[0].reason).toContain("Routing 70%");
-    expect(small.lines[0].reason).toContain("one quality tier more permissive than your good-enough bar");
+    expect(small.lines[0].reason).toContain("easier 70%");
+    expect(small.lines[0].reason).toContain("one quality tier below your good-enough bar");
 
     const lean = buildWorkloadReport(exampleWorkload("lean-classifier"));
     expect(lean.optimization.totalSavingsUsd).toBeLessThan(1);
@@ -277,9 +277,9 @@ describe("deterministic recommendation templates", () => {
       defaultLine,
       current,
     );
-    expect(betterSameProvider).toContain("Tier 1 · Frontier — more quality than your good-enough bar requires");
-    expect(betterSameProvider).toContain("stays with OpenAI");
-    expect(betterSameProvider).toContain("saves $10.00/month on this line after caching and batch");
+    expect(betterSameProvider).toContain("1 quality tier higher than now");
+    expect(betterSameProvider).toContain("same provider");
+    expect(betterSameProvider).toContain("Saves $10.00/mo");
 
     const pricierOtherProvider = describeTradeoff(
       option({
@@ -292,34 +292,36 @@ describe("deterministic recommendation templates", () => {
       defaultLine,
       current,
     );
-    expect(pricierOtherProvider).toContain("Tier 2 · Strong — meets your good-enough bar");
-    expect(pricierOtherProvider).toContain("switches provider to Google (Gemini)");
-    expect(pricierOtherProvider).toContain("costs $10.00/month more on this line after caching and batch");
+    expect(pricierOtherProvider).toContain("same quality tier");
+    expect(pricierOtherProvider).toContain("new provider");
+    expect(pricierOtherProvider).toContain("Costs $10.00/mo more");
 
     const sameCost = describeTradeoff(
       option({ provider: "openai", tier: 2, optimizedUsd: 20 }),
       defaultLine,
       current,
     );
-    expect(sameCost).toContain("matches your current monthly cost on this line after caching and batch");
+    expect(sameCost).toContain("Same cost");
 
     expect(describeTradeoff(current, defaultLine, current)).toBe(
-      "Your current model: no migration needed and it meets your good-enough bar at Tier 2 · Strong.",
+      "No migration needed.",
     );
-    const aboveBarCurrent = option({ tier: 1, isCurrent: true });
-    expect(describeTradeoff(aboveBarCurrent, defaultLine, aboveBarCurrent)).toContain(
-      "above your good-enough bar",
+    const lowerTier = describeTradeoff(
+      option({ provider: "mistral", tier: 4, optimizedUsd: 5 }),
+      defaultLine,
+      current,
     );
+    expect(lowerTier).toContain("2 quality tiers lower than now");
     const belowBarCurrent = option({ tier: 3, isCurrent: true, meetsQuality: false });
     expect(describeTradeoff(belowBarCurrent, defaultLine, belowBarCurrent)).toContain(
-      "below your good-enough quality bar",
+      "below your good-enough bar",
     );
     const unrated = describeTradeoff(
       option({ tier: null, meetsQuality: false, modelId: "unrated" }),
       defaultLine,
       current,
     );
-    expect(unrated).toContain("not tier-rated for chat");
+    expect(unrated).toContain("Not rated for chat");
   });
 });
 

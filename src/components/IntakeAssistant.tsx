@@ -445,40 +445,23 @@ export default function IntakeAssistant({
     <div className="space-y-5">
       <section
         aria-labelledby="intake-heading"
-        className="rounded-3xl border border-line bg-card p-5 shadow-[4px_4px_0_var(--color-line)] sm:p-6"
+        className="rounded-2xl border border-line bg-card p-5 sm:p-8"
       >
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-leaf-dark">
-          Optional · plain-English intake
-        </p>
-        <h3
-          id="intake-heading"
-          className="mt-1 font-display text-xl font-bold text-forest-deep"
-        >
-          Describe your workload, review, then calculate
+        <h3 id="intake-heading" className="sr-only">
+          Describe your workload
         </h3>
-        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-ink-soft">
-          The AI only turns your sentence into form fields. It never sees prices
-          and never does the maths. You check every value before anything is
-          calculated.
-        </p>
 
         <form
           noValidate
           onSubmit={handleIntake}
           aria-busy={loading}
-          className="mt-4"
         >
           <label
             htmlFor="intake-description"
-            className="block text-sm font-semibold text-ink"
+            className="block text-lg font-bold text-ink"
           >
-            Your workload in plain English
+            Describe your workload in plain English
           </label>
-          <p id="intake-hint" className="mt-1 text-xs leading-relaxed text-ink-soft">
-            For example: “We run a support bot on GPT-4-class models, about 40k
-            chats a month, long system prompt, and a nightly job that tags 200k
-            tickets.”
-          </p>
           <textarea
             id="intake-description"
             ref={textareaRef}
@@ -486,7 +469,7 @@ export default function IntakeAssistant({
             value={description}
             readOnly={loading}
             aria-invalid={overLimit ? true : undefined}
-            aria-describedby={`intake-hint intake-counter${
+            aria-describedby={`intake-counter${
               message && (phase === "error" || paused) ? " intake-message" : ""
             }`}
             onChange={(event) => {
@@ -496,19 +479,20 @@ export default function IntakeAssistant({
                 setMessage(null);
               }
             }}
-            placeholder="A support bot on GPT-4-class models, 40k chats a month…"
+            placeholder="We run a support bot on GPT-6.2 Sol, about 40k chats a month, plus a nightly job that tags 200k tickets."
             className={inputClass(overLimit, "mt-2 min-h-28 resize-y")}
           />
           <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p
                 id="intake-counter"
-                className={`text-xs font-semibold ${
+                className={`text-sm ${
                   overLimit ? "text-danger" : "text-ink-soft"
                 }`}
               >
-                {description.length.toLocaleString("en-US")} /{" "}
-                {max.toLocaleString("en-US")} characters
+                {description.length > max * 0.8
+                  ? `${description.length.toLocaleString("en-US")} / ${max.toLocaleString("en-US")} characters`
+                  : "AI fills in the form. You check it before we calculate."}
               </p>
               <p className="sr-only" role="status">
                 {overLimit
@@ -523,8 +507,7 @@ export default function IntakeAssistant({
               disabled={loading || paused || description.trim() === ""}
               className={primaryButtonClass}
             >
-              {loading ? "Reading…" : paused ? "AI paused today" : "Extract workload"}
-              {loading ? null : <span aria-hidden="true">→</span>}
+              {loading ? "Reading…" : paused ? "AI paused today" : "Continue"}
             </button>
           </div>
         </form>
@@ -560,25 +543,21 @@ export default function IntakeAssistant({
       {phase === "review" && lines.length > 0 ? (
         <section
           aria-labelledby="intake-review-heading"
-          className="rounded-3xl border-2 border-leaf/40 bg-mint/40 p-5 shadow-[4px_4px_0_var(--color-line)] sm:p-6"
+          className="rounded-2xl border border-leaf/40 bg-mint/50 p-5 sm:p-8"
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
             <div>
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-leaf-dark">
-                Step 1.5 · check the extraction
-              </p>
               <h3
                 id="intake-review-heading"
                 ref={reviewHeadingRef}
                 tabIndex={-1}
                 className="mt-1 font-display text-xl font-bold text-forest-deep focus:outline-none"
               >
-                Review what the AI read
+                Check what we understood
               </h3>
               <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-soft">
-                Nothing has been calculated yet. Fix anything wrong, then
-                confirm. “Inferred” means the AI worked it out from context, not
-                from a number you gave. “Needs input” means it could not tell.
+                Fill anything marked “Needs input”. “Inferred” values are the
+                AI’s reading, so check them.
               </p>
             </div>
             <button
@@ -602,16 +581,15 @@ export default function IntakeAssistant({
           {canFillTypical ? (
             <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-                Don’t know your token counts? Start from typical sizes for each
-                task. They are marked “Assumed”, and unknown caching and batch
-                shares are set to 0% so they can’t inflate your savings.
+                Not sure about tokens? We’ll add typical sizes and mark them
+                “Assumed”. Unknown caching and batch stay at 0%.
               </p>
               <button
                 type="button"
                 onClick={applyTypicalValues}
                 className={`${secondaryButtonClass} shrink-0`}
               >
-                Fill blanks with typical values
+                Use typical values
               </button>
             </div>
           ) : null}
@@ -846,20 +824,13 @@ export default function IntakeAssistant({
             ))}
           </div>
 
-          <div className="mt-5 flex flex-col gap-4 rounded-2xl bg-forest p-4 text-white sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm leading-relaxed text-mist">
-              Confirming saves these lines in this browser and opens the
-              deterministic results page. Nothing is sent anywhere else.
-            </p>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-lime px-5 py-2.5 text-sm font-bold text-forest-deep transition-colors hover:bg-white"
-            >
-              Confirm and calculate
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleConfirm}
+            className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-forest px-8 py-3 text-base font-bold text-white transition-colors hover:bg-forest-deep sm:w-auto"
+          >
+            Calculate savings
+          </button>
         </section>
       ) : null}
     </div>

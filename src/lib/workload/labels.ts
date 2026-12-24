@@ -35,9 +35,9 @@ export const QUALITY_SHORT_LABELS: Record<QualityRequirement, string> = {
 };
 
 export const QUALITY_OPTION_LABELS: Record<QualityRequirement, string> = {
-  frontier: "Frontier — best quality (tier 1 only)",
-  good_enough: "Good enough — strong models (tier 2 or better)",
-  cheapest: "Cheapest — any capable model (tier 4 or better)",
+  frontier: "Must stay frontier",
+  good_enough: "Good enough is fine",
+  cheapest: "Cheapest that works",
 };
 
 export const TIER_LABELS: Record<QualityTier, string> = {
@@ -71,6 +71,13 @@ export function formatUsd(value: number): string {
   if (!Number.isFinite(value)) return "$0.00";
   const normalized = Math.abs(value) < 0.005 ? 0 : value;
   return USD.format(normalized);
+}
+
+/** Whole dollars from $100 up, for large headline figures only. */
+export function formatUsdHeadline(value: number): string {
+  return Math.abs(value) >= 100
+    ? formatUsd(Math.round(value)).replace(/\.00$/, "")
+    : formatUsd(value);
 }
 
 const INTEGER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });

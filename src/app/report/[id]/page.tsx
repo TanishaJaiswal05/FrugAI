@@ -66,7 +66,7 @@ async function ReportBody({ params }: { params: Promise<{ id: string }> }) {
 
   if (result.status === "unavailable") {
     return (
-      <section className="mx-auto max-w-2xl rounded-3xl border border-line bg-card p-6 text-center shadow-[6px_6px_0_var(--color-line)] sm:p-10">
+      <section className="mx-auto max-w-2xl rounded-2xl border border-line bg-card p-6 text-center sm:p-10">
         <p className="font-mono text-xs font-bold uppercase tracking-[0.16em] text-amber-ink">
           Share links unavailable
         </p>
@@ -99,7 +99,7 @@ function ReportLoading() {
       </h1>
       <div
         aria-hidden="true"
-        className="min-h-[24rem] rounded-3xl border border-line bg-card p-6 shadow-[6px_6px_0_var(--color-line)]"
+        className="min-h-[24rem] rounded-2xl border border-line bg-card p-6"
       >
         <div className="h-4 w-44 rounded bg-paper-deep" />
         <div className="mt-4 h-10 w-3/4 rounded bg-paper-deep" />

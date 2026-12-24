@@ -59,17 +59,16 @@ export default function SaveReportForm({
   return (
     <section
       aria-labelledby="save-report-heading"
-      className="rounded-3xl border border-line bg-card p-5 shadow-[6px_6px_0_var(--color-line)] sm:p-7"
+      className="rounded-2xl border border-line bg-card p-5 sm:p-8"
     >
       <h2
         id="save-report-heading"
-        className="font-display text-2xl font-bold text-forest-deep"
+        className="scroll-mt-6 font-display text-2xl font-bold text-forest-deep"
       >
         Email me this report
       </h2>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">
-        We’ll send a link you can reopen or forward. The linked page shows the
-        workload and savings, never your email or company.
+      <p className="mt-1 text-sm text-ink-soft">
+        Get a link you can reopen or forward.
       </p>
 
       {saved ? (
@@ -79,7 +78,7 @@ export default function SaveReportForm({
         >
           {saved.emailSent
             ? "Report saved. Check your inbox for the link."
-            : "Report saved, but we couldn’t send the email right now. Use “Create share link” above to keep a copy."}
+            : "Report saved, but we couldn’t send the email right now. Use “Create share link” to keep a copy."}
         </p>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="mt-4 max-w-2xl">
@@ -108,7 +107,7 @@ export default function SaveReportForm({
               disabled={pending}
               className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl bg-forest px-5 py-2.5 text-base font-bold text-white transition-colors hover:bg-forest-deep disabled:cursor-wait disabled:opacity-60"
             >
-              {pending ? "Saving…" : "Email my report"}
+              {pending ? "Saving…" : "Send"}
             </button>
           </div>
           {error ? (

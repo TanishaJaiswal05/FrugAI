@@ -27,7 +27,6 @@ import {
   formatSharePct,
   formatUsd,
   latestCheckedOn,
-  tierLabel,
 } from "./labels";
 
 /** Under this monthly saving the UI is deliberately honest about it. */
@@ -147,22 +146,21 @@ export function describeLineReason(
     const mainModel = models.find((model) => model.id === main.modelId);
     if (mainModel && main.modelId !== line.modelId) {
       const tier = tiers[main.modelId]?.[line.taskType]?.tier;
-      const barPhrase =
-        tier != null && tier <= maxTier
-          ? `${tierLabel(tier)}, within your ${qualityName} bar`
-          : tier != null
-            ? `${tierLabel(tier)}, one quality tier more permissive than your ${qualityName} bar`
-            : "not separately tier-rated for this task";
-      return `Routing ${formatSharePct(main.share)} of ${taskName} requests to ${mainModel.displayName} (${barPhrase}) while keeping ${formatSharePct(stay.share)} on ${currentName} lowers the blended bill.`;
+      const staying = `${formatSharePct(stay.share)} stays on ${currentName}`;
+      const routed = formatSharePct(main.share);
+      if (tier == null) {
+        return `${mainModel.displayName} costs less but is not rated for ${taskName}, so it takes ${routed} of requests while ${staying}.`;
+      }
+      return tier <= maxTier
+        ? `${mainModel.displayName} meets your ${qualityName} bar for less, so it takes ${routed} of requests while ${staying}.`
+        : `${mainModel.displayName} is one quality tier below your ${qualityName} bar, so it takes only the easier ${routed} of requests while ${staying}.`;
     }
   }
 
   if (selected.length === 1 && selected[0].modelId !== line.modelId) {
     const target = models.find((model) => model.id === selected[0].modelId);
     if (target) {
-      const tier = tiers[target.id]?.[line.taskType]?.tier;
-      const tierPhrase = tier != null ? `${tierLabel(tier)}, ` : "";
-      return `Switching from ${currentName} to ${target.displayName} (${tierPhrase}meeting your ${qualityName} bar) lowers the list-price cost for ${taskName}.`;
+      return `${target.displayName} meets your ${qualityName} bar for ${taskName} at a lower price.`;
     }
   }
 
@@ -177,58 +175,46 @@ export function describeLineReason(
 }
 
 /**
- * One-sentence trade-off for a model option in the top-3 table. "Price" and
- * "cost" here mean the option's modelled monthly cost for this line after
- * caching and batch on that model (no routing or committed discount).
+ * Short trade-off for a model option, relative to the current model. Tier and
+ * price are shown beside it, so this says only what changes: money, quality
+ * and provider. Costs are for this line after caching and batch.
  */
 export function describeTradeoff(
   option: ModelOption,
   line: WorkloadLine,
   current: ModelOption | undefined,
 ): string {
-  const qualityName = QUALITY_SHORT_LABELS[line.quality];
-  const taskName = TASK_SHORT_LABELS[line.taskType];
-  const maxTier = QUALITY_MAX_TIER[line.quality];
-  const providerName = PROVIDER_LABELS[option.provider];
-
   if (option.isCurrent) {
-    if (!option.meetsQuality || option.tier == null) {
-      return `Your current model: rated ${tierLabel(option.tier)} for ${taskName}, below your ${qualityName} quality bar.`;
+    if (!option.meetsQuality) {
+      return `No migration, but below your ${QUALITY_SHORT_LABELS[line.quality]} bar.`;
     }
-    if (option.tier < maxTier) {
-      return `Your current model: no migration needed, but it is above your ${qualityName} bar at ${tierLabel(option.tier)}.`;
-    }
-    return `Your current model: no migration needed and it meets your ${qualityName} bar at ${tierLabel(option.tier)}.`;
+    return "No migration needed.";
   }
-
   if (option.tier == null) {
-    return `${option.displayName} is not tier-rated for ${taskName}, so it cannot be confirmed against your ${qualityName} bar.`;
+    return `Not rated for ${TASK_SHORT_LABELS[line.taskType]}, so its quality is unconfirmed.`;
   }
-
-  const qualityPhrase =
-    option.tier < maxTier
-      ? `${tierLabel(option.tier)} — more quality than your ${qualityName} bar requires`
-      : `${tierLabel(option.tier)} — meets your ${qualityName} bar`;
-  const migrationPhrase =
-    current == null
-      ? `from ${providerName}`
-      : option.provider === current.provider
-        ? `stays with ${providerName}`
-        : `switches provider to ${providerName}`;
-
-  if (current == null) {
-    return `${qualityPhrase}; ${migrationPhrase}; costs ${formatUsd(option.optimizedUsd)}/month on this line after caching and batch.`;
-  }
+  if (current == null) return `From ${PROVIDER_LABELS[option.provider]}.`;
 
   const difference = current.optimizedUsd - option.optimizedUsd;
-  const costPhrase =
+  const cost =
     difference > 0.005
-      ? `saves ${formatUsd(difference)}/month on this line after caching and batch`
+      ? `Saves ${formatUsd(difference)}/mo`
       : difference < -0.005
-        ? `costs ${formatUsd(-difference)}/month more on this line after caching and batch`
-        : "matches your current monthly cost on this line after caching and batch";
+        ? `Costs ${formatUsd(-difference)}/mo more`
+        : "Same cost";
+  const provider =
+    option.provider === current.provider ? "same provider" : "new provider";
 
-  return `${qualityPhrase}; ${migrationPhrase}; ${costPhrase}.`;
+  if (current.tier == null) return `${cost}; ${provider}.`;
+  const steps = option.tier - current.tier;
+  const tiers = `${Math.abs(steps)} quality ${Math.abs(steps) === 1 ? "tier" : "tiers"}`;
+  const quality =
+    steps > 0
+      ? `${tiers} lower than now`
+      : steps < 0
+        ? `${tiers} higher than now`
+        : "same quality tier";
+  return `${cost}; ${quality}; ${provider}.`;
 }
 
 /**

@@ -14,7 +14,7 @@ function defaultWorkload(): StrictWorkload {
 }
 
 describe("PublicReportView", () => {
-  it("shows quality-tier badges on the top model option cards", () => {
+  it("shows a quality tier for each option and states the routing trade-off", () => {
     const html = renderToStaticMarkup(
       createElement(PublicReportView, {
         report: {
@@ -26,6 +26,8 @@ describe("PublicReportView", () => {
     );
 
     expect(html).toMatch(/Tier [1-4] · (Frontier|Strong|Capable|Basic)/);
-    expect(html).toContain("Meets your bar");
+    // The routed model's lower quality must stay visible, not hidden in notes.
+    expect(html).toContain("one quality tier below your good-enough bar");
+    expect(html).not.toContain("below your bar)");
   });
 });
