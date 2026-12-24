@@ -78,7 +78,10 @@ flowchart LR
 8. **Review.** `IntakeAssistant` renders every extracted line as editable
    fields. Values the model listed in `inferred` carry an "Inferred" badge and
    a short explanation; values that are `null` render empty with a "Needs
-   input" badge. Confirmation is blocked until every null field has a decision.
+   input" badge. "Fill blanks with typical values" (`fillTypicalValues`,
+   deterministic) can fill blank token counts, marked "Assumed", and sets
+   unknown prefix and batch shares to 0% so they cannot create savings.
+   Confirmation is blocked until every null field has a decision.
    **No cost is calculated yet.**
 9. **Confirm.** `reviewToDraft` converts the edited lines into the same
    `WorkloadDraft` the manual form uses, and `validateDraft` (the shared Zod
@@ -146,8 +149,8 @@ when Redis is missing or errors.
 ### `POST /api/leads`
 
 1. **Guard and validate.** Same 16 KiB body cap and rate limit (scope `lead`,
-   5/hour), then strict `LeadRequestSchema`: `kind` (`meterline` or
-   `price_drop`), a trimmed email validated by the shared `isValidEmail`,
+   5/hour), then strict `LeadRequestSchema`: `kind` (`meterline`,
+   `price_drop` or `save_report`), a trimmed email validated by the shared `isValidEmail`,
    optional name/company/role (up to 100 chars)/monthlyLlmSpendBand (one of
    `under_100`, `100_999`, `1000_9999`, `10000_plus`, `not_sure`)/message/
    reportId (UUID), and a strict workload. Unexpected fields are rejected, so a
@@ -191,6 +194,14 @@ when Redis is missing or errors.
   when Supabase is missing/unreachable renders the unavailable message with a
   link to the estimator rather than crashing. The OG image route always
   returns a PNG fallback.
+
+### Sharing as the growth loop
+
+A shared report carries its savings in the link preview, offers X and LinkedIn
+share links (plain links, no third-party scripts), and leads with a "Price my own
+workload" call to action. `robots.txt` and `sitemap.xml` use the same
+`readSiteUrl()` as previews and emails, so all public URLs follow one domain
+setting. `/results` is `noindex` because its content exists only in the browser.
 
 ## Why this stack
 

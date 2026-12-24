@@ -133,12 +133,26 @@
 **Tomorrow:**
 - Submit, then watch the first real reports.
 
+## Day 7 — 2026-12-24
+**Hours worked:** X
+**Shipped today:**
+- Moved the public site to https://www.frugai.shop and switched AI intake to Groq `gpt-oss-120b`; intake now works live.
+- With Claude Code: an "Email me this report" form for every result with real savings (visitors saving $50-$999/month had no way to save by email), X and LinkedIn share links, a stronger call to action on shared reports, starting values for unknown token counts, `robots.txt` and `sitemap.xml`.
+- Ran five descriptions through the live intake and recorded the results in PROMPTS.md.
+**Learned:**
+- Schema-valid output can still be wrong: "25 engineers, 60 PRs per working day" came back as 33,000 requests a month instead of 1,320. The prompt now covers it.
+**Stuck on:**
+- The new prompt has not been re-run against the live model yet.
+**Tomorrow:**
+- Nothing planned; submission is today.
+
 ## Assumptions
 <!-- No questions allowed during the week: write each assumption you made here. -->
 - Lever order is downgrade → routing → caching → batch → committed, and each step is costed on the post-previous-step workload so savings are marginal and sum to total. A lever saving less than $0.01/month is skipped.
 - Routing sends 70% of a line to the cheapest eligible model up to one quality tier more permissive than its gate and keeps 30% on the current model. Routing is an alternative to a full downgrade, not stacked with it; whichever blended cost is lower wins, and the one-tier quality relaxation needs product confirmation.
 - Cache writes are assumed to be 10% of cacheable tokens (90% reads) at ten or more requests per month. Below that, the write share rises to `1 / requests` so at least one cache write per request is billed and a single request cannot receive impossible cache hits. Models without published cache pricing get no caching savings.
 - Plans (keep, downgrade, route) are compared on cost after caching and batch, and a replacement must also have a lower list cost than the current model so no lever shows a negative saving.
+- "Fill blanks with typical values" uses fixed input/output tokens per request: chat 2,000/500, classification 900/120, summarisation 6,000/500, code generation 4,000/1,000, RAG 5,000/500, agentic 10,000/1,000. These are judgment calls, not benchmarks. Unknown prefix and batch shares become 0%.
 - Batch applies only to the batchable share where a provider publishes a batch rate: 50% for OpenAI, Anthropic, Google and Mistral; no batch rate is modelled for DeepSeek or Together AI.
 - Committed-use discount is a flat 20% and applies to any positive bill left after the other levers, allocated proportionally across lines.
 - Quality gates map as `frontier` → tier ≤ 1, `good_enough` → tier ≤ 2, `cheapest` → tier ≤ 4; tier bands follow Artificial Analysis Intelligence Index with documented task-specific overrides.
