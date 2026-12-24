@@ -10,7 +10,7 @@ export default function NotFound() {
         id="main-content"
         className="mx-auto flex min-h-[calc(100svh-13.5rem)] w-full max-w-3xl items-center px-4 py-16 sm:px-6"
       >
-        <section className="w-full rounded-2xl border border-line bg-card p-6 text-center sm:p-10">
+        <section className="w-full rounded-3xl border border-line bg-card p-6 text-center shadow-[6px_6px_0_var(--color-line)] sm:p-10">
           <p className="font-mono text-xs font-bold uppercase tracking-[0.16em] text-leaf-dark">
             404 · Report not found
           </p>

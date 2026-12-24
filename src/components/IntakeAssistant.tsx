@@ -445,22 +445,32 @@ export default function IntakeAssistant({
     <div className="space-y-5">
       <section
         aria-labelledby="intake-heading"
-        className="rounded-2xl border border-line bg-card p-5 sm:p-8"
+        className="rounded-3xl border border-line bg-card p-5 shadow-[4px_4px_0_var(--color-line)] sm:p-6"
       >
-        <h3 id="intake-heading" className="sr-only">
-          Describe your workload
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-leaf-dark">
+          Optional
+        </p>
+        <h3
+          id="intake-heading"
+          className="mt-1 font-display text-xl font-bold text-forest-deep"
+        >
+          Describe your workload in plain English
         </h3>
+        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-ink-soft">
+          AI fills in the form. You check it before we calculate.
+        </p>
 
         <form
           noValidate
           onSubmit={handleIntake}
           aria-busy={loading}
+          className="mt-4"
         >
           <label
             htmlFor="intake-description"
-            className="block text-lg font-bold text-ink"
+            className="sr-only"
           >
-            Describe your workload in plain English
+            Your workload in plain English
           </label>
           <textarea
             id="intake-description"
@@ -486,13 +496,12 @@ export default function IntakeAssistant({
             <div>
               <p
                 id="intake-counter"
-                className={`text-sm ${
+                className={`text-xs font-semibold ${
                   overLimit ? "text-danger" : "text-ink-soft"
                 }`}
               >
-                {description.length > max * 0.8
-                  ? `${description.length.toLocaleString("en-US")} / ${max.toLocaleString("en-US")} characters`
-                  : "AI fills in the form. You check it before we calculate."}
+                {description.length.toLocaleString("en-US")} /{" "}
+                {max.toLocaleString("en-US")} characters
               </p>
               <p className="sr-only" role="status">
                 {overLimit
@@ -507,7 +516,8 @@ export default function IntakeAssistant({
               disabled={loading || paused || description.trim() === ""}
               className={primaryButtonClass}
             >
-              {loading ? "Reading…" : paused ? "AI paused today" : "Continue"}
+              {loading ? "Reading…" : paused ? "AI paused today" : "Extract workload"}
+              {loading ? null : <span aria-hidden="true">→</span>}
             </button>
           </div>
         </form>
@@ -543,21 +553,23 @@ export default function IntakeAssistant({
       {phase === "review" && lines.length > 0 ? (
         <section
           aria-labelledby="intake-review-heading"
-          className="rounded-2xl border border-leaf/40 bg-mint/50 p-5 sm:p-8"
+          className="rounded-3xl border-2 border-leaf/40 bg-mint/40 p-5 shadow-[4px_4px_0_var(--color-line)] sm:p-6"
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
             <div>
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-leaf-dark">
+                Step 1.5 · check the extraction
+              </p>
               <h3
                 id="intake-review-heading"
                 ref={reviewHeadingRef}
                 tabIndex={-1}
                 className="mt-1 font-display text-xl font-bold text-forest-deep focus:outline-none"
               >
-                Check what we understood
+                Review what the AI read
               </h3>
               <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-soft">
-                Fill anything marked “Needs input”. “Inferred” values are the
-                AI’s reading, so check them.
+                Fill anything marked “Needs input” and check “Inferred” values.
               </p>
             </div>
             <button
@@ -581,8 +593,8 @@ export default function IntakeAssistant({
           {canFillTypical ? (
             <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-                Not sure about tokens? We’ll add typical sizes and mark them
-                “Assumed”. Unknown caching and batch stay at 0%.
+                Not sure about tokens? We’ll add typical sizes, marked “Assumed”.
+                Unknown caching and batch stay at 0%.
               </p>
               <button
                 type="button"
@@ -824,13 +836,19 @@ export default function IntakeAssistant({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={handleConfirm}
-            className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-forest px-8 py-3 text-base font-bold text-white transition-colors hover:bg-forest-deep sm:w-auto"
-          >
-            Calculate savings
-          </button>
+          <div className="mt-5 flex flex-col gap-4 rounded-2xl bg-forest p-4 text-white sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm leading-relaxed text-mist">
+              Everything look right?
+            </p>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-lime px-5 py-2.5 text-sm font-bold text-forest-deep transition-colors hover:bg-white"
+            >
+              Confirm and calculate
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
         </section>
       ) : null}
     </div>

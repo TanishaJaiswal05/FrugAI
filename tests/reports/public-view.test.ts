@@ -28,6 +28,6 @@ describe("PublicReportView", () => {
     expect(html).toMatch(/Tier [1-4] · (Frontier|Strong|Capable|Basic)/);
     // The routed model's lower quality must stay visible, not hidden in notes.
     expect(html).toContain("one quality tier below your good-enough bar");
-    expect(html).not.toContain("below your bar)");
+    expect(html).toContain("Meets your bar");
   });
 });

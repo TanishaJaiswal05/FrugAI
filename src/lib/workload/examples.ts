@@ -15,7 +15,7 @@ export const EXAMPLE_WORKLOADS: WorkloadExample[] = [
   {
     id: "support-copilot",
     name: "Support copilot",
-    summary: "Chat plus high-volume ticket triage — large enough to reach the Meterline CTA.",
+    summary: "Chat and ticket triage",
     draft: {
       lines: [
         {
@@ -50,7 +50,7 @@ export const EXAMPLE_WORKLOADS: WorkloadExample[] = [
   {
     id: "rag-assistant",
     name: "RAG docs assistant",
-    summary: "Frontier document Q&A with prompt caching, plus nightly batch summaries.",
+    summary: "Document Q&A and nightly summaries",
     draft: {
       lines: [
         {
@@ -85,7 +85,7 @@ export const EXAMPLE_WORKLOADS: WorkloadExample[] = [
   {
     id: "small-internal-tool",
     name: "Small internal tool",
-    summary: "A modest bill where the saving is real but under $50/month.",
+    summary: "Small bill, small saving",
     draft: {
       lines: [
         {
@@ -107,7 +107,7 @@ export const EXAMPLE_WORKLOADS: WorkloadExample[] = [
   {
     id: "lean-classifier",
     name: "Already-lean classifier",
-    summary: "Already on a cheap capable model — the engine says so instead of inventing savings.",
+    summary: "Little left to cut",
     draft: {
       lines: [
         {

@@ -149,12 +149,12 @@ function FieldShell({
       >
         {label}
       </label>
-      <div className="mt-1.5">{children}</div>
       {hint ? (
-        <p id={hintId} className="mt-1.5 text-xs text-ink-soft">
+        <p id={hintId} className="mt-1 text-xs leading-relaxed text-ink-soft">
           {hint}
         </p>
       ) : null}
+      <div className={hint ? "mt-2" : "mt-1.5"}>{children}</div>
       {error ? (
         <p
           id={errorId}
@@ -331,38 +331,50 @@ function WorkloadFormInner() {
 
   return (
     <div className="space-y-6">
-      <IntakeAssistant onConfirm={applyIntake} />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <h3
-          id="examples-heading"
-          className="mr-1 text-sm font-semibold text-ink-soft"
-        >
-          Or try an example
-        </h3>
-        <ul aria-labelledby="examples-heading" className="flex flex-wrap gap-2">
+      <section
+        aria-labelledby="examples-heading"
+        className="rounded-3xl border border-line bg-card p-5 shadow-[4px_4px_0_var(--color-line)] sm:p-6"
+      >
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+          <h3
+            id="examples-heading"
+            className="font-display text-xl font-bold text-forest-deep"
+          >
+            No data handy? Load an example
+          </h3>
+        </div>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {EXAMPLE_WORKLOADS.map((example) => (
             <li key={example.id}>
               <button
                 type="button"
                 onClick={() => loadExample(example)}
-                className="inline-flex min-h-11 items-center rounded-full border border-line bg-card px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-leaf hover:bg-mint"
+                className="group flex h-full w-full flex-col rounded-2xl border border-line bg-paper/70 p-4 text-left transition-colors hover:border-leaf hover:bg-mint"
               >
-                {example.name}
+                <span className="flex w-full items-center justify-between gap-2 font-bold text-ink">
+                  {example.name}
+                  <span
+                    aria-hidden="true"
+                    className="text-leaf-dark transition-transform group-hover:translate-x-0.5"
+                  >
+                    →
+                  </span>
+                </span>
+                <span className="mt-1.5 text-sm leading-snug text-ink-soft">
+                  {example.summary}
+                </span>
               </button>
             </li>
           ))}
         </ul>
         {exampleNote ? (
-          <p role="status" className="text-sm font-semibold text-leaf-dark">
+          <p role="status" className="mt-3 text-sm font-semibold text-leaf-dark">
             {exampleNote}
           </p>
         ) : null}
-      </div>
+      </section>
 
-      <h3 className="pt-6 font-display text-2xl font-bold text-forest-deep">
-        Or enter the numbers yourself
-      </h3>
+      <IntakeAssistant onConfirm={applyIntake} />
 
       <form
         noValidate
@@ -422,17 +434,26 @@ function WorkloadFormInner() {
           ))}
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <button
-            type="button"
-            onClick={addLine}
-            disabled={draft.lines.length >= MAX_LINES}
-            className={secondaryButtonClass}
-          >
-            {draft.lines.length >= MAX_LINES
-              ? `Limit of ${MAX_LINES} reached`
-              : "+ Add another workload"}
-          </button>
+        <div className="flex flex-col gap-4 rounded-3xl border border-line bg-card p-5 shadow-[4px_4px_0_var(--color-line)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex flex-col items-start gap-2">
+            <button
+              type="button"
+              onClick={addLine}
+              disabled={draft.lines.length >= MAX_LINES}
+              className={secondaryButtonClass}
+            >
+              <span aria-hidden="true" className="mr-1.5 text-base leading-none">
+                +
+              </span>
+              Add line
+            </button>
+            <p className="text-xs text-ink-soft">
+              <span className="font-semibold text-ink">
+                {draft.lines.length}/{MAX_LINES}
+              </span>{" "}
+              used
+            </p>
+          </div>
           <button
             type="button"
             onClick={resetDraft}
@@ -440,11 +461,23 @@ function WorkloadFormInner() {
           >
             Reset
           </button>
+        </div>
+
+        <div className="on-dark flex flex-col gap-5 rounded-3xl bg-forest p-5 text-white shadow-[6px_6px_0_var(--color-lime)] sm:flex-row sm:items-center sm:justify-between sm:p-7">
+          <div>
+            <p className="font-mono text-xs font-bold uppercase tracking-[0.16em] text-lime">
+              Step 2
+            </p>
+            <h3 className="mt-1.5 font-display text-2xl font-bold sm:text-3xl">
+              See what it should cost
+            </h3>
+          </div>
           <button
             type="submit"
-            className="inline-flex min-h-12 items-center justify-center rounded-xl bg-forest px-8 py-3 text-base font-bold text-white transition-colors hover:bg-forest-deep sm:ml-auto"
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-lime px-6 py-3 text-base font-bold text-forest-deep transition-colors hover:bg-white"
           >
             Calculate savings
+            <span aria-hidden="true">→</span>
           </button>
         </div>
       </form>
@@ -474,33 +507,47 @@ function LineEditor({
   const modelHint = selectedModel ? formatListPrice(selectedModel) : undefined;
 
   const errorId = (field: DraftField) => errorDomId(line.id, field);
+  const headingId = `line-heading-${line.id}`;
   const modelHintId = hintDomId(line.id, "modelId");
   const prefixHintId = hintDomId(line.id, "repeatedPrefixShare");
   const batchHintId = hintDomId(line.id, "batchableShare");
 
   return (
-    <fieldset className="rounded-2xl border border-line bg-card p-5 sm:p-8">
+    <fieldset className="rounded-3xl border border-line bg-card p-5 shadow-[4px_4px_0_var(--color-line)] sm:p-6">
       <legend className="sr-only">Workload line {index + 1}</legend>
-      {total > MIN_LINES ? (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <p className="min-w-0 break-words font-bold text-ink">
-            {line.label.trim() || `Workload ${index + 1}`}
-          </p>
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`Remove workload ${index + 1}`}
-            className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-ink-soft hover:text-danger hover:underline"
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/80 pb-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-8 shrink-0 place-items-center rounded-lg bg-forest font-mono text-sm font-bold text-lime"
           >
-            Remove
-          </button>
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <h3
+            id={headingId}
+            className="min-w-0 break-words font-display text-xl font-bold text-forest-deep"
+          >
+            {line.label.trim() || `Line ${index + 1}`}
+          </h3>
+          <span className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs font-semibold text-ink-soft">
+            {PROVIDER_LABELS[line.provider]}
+          </span>
         </div>
-      ) : null}
+        <button
+          type="button"
+          onClick={onRemove}
+          disabled={total <= MIN_LINES}
+          aria-label={`Remove line ${index + 1}`}
+          className="inline-flex min-h-11 items-center rounded-xl border border-line bg-card px-3.5 py-2 text-sm font-semibold text-ink-soft transition-colors hover:border-danger/40 hover:text-danger disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line disabled:hover:text-ink-soft"
+        >
+          Remove line
+        </button>
+      </div>
 
-      <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-5 grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
         <FieldShell
           htmlFor={fieldDomId(line.id, "label")}
-          label="Name"
+          label="Line name"
           error={errors.label}
           errorId={errorId("label")}
           className="sm:col-span-2"
@@ -584,7 +631,7 @@ function LineEditor({
 
         <FieldShell
           htmlFor={fieldDomId(line.id, "avgInputTokens")}
-          label="Input tokens per request"
+          label="Input tokens / request"
           error={errors.avgInputTokens}
           errorId={errorId("avgInputTokens")}
         >
@@ -606,7 +653,7 @@ function LineEditor({
 
         <FieldShell
           htmlFor={fieldDomId(line.id, "avgOutputTokens")}
-          label="Output tokens per request"
+          label="Output tokens / request"
           error={errors.avgOutputTokens}
           errorId={errorId("avgOutputTokens")}
         >
@@ -650,7 +697,7 @@ function LineEditor({
 
         <FieldShell
           htmlFor={fieldDomId(line.id, "quality")}
-          label="Quality needed"
+          label="Quality requirement"
           error={errors.quality}
           errorId={errorId("quality")}
           className="sm:col-span-2"
@@ -675,7 +722,7 @@ function LineEditor({
 
         <FieldShell
           htmlFor={fieldDomId(line.id, "repeatedPrefixShare")}
-          label="Repeated input"
+          label="Repeated prefix share (%)"
           hint="System prompt or shared context"
           hintId={prefixHintId}
           error={errors.repeatedPrefixShare}
@@ -712,7 +759,7 @@ function LineEditor({
 
         <FieldShell
           htmlFor={fieldDomId(line.id, "batchableShare")}
-          label="Can be batched"
+          label="Batchable requests (%)"
           hint="Can wait up to 24 hours"
           hintId={batchHintId}
           error={errors.batchableShare}

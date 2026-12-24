@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #f8f6ef;
-  --color-paper-deep: #ebe7db;
-  --color-card: #ffffff;
+  --color-paper: #f3efe4;
+  --color-paper-deep: #e9e2d2;
+  --color-card: #fffdf6;
   --color-ink: #162119;
   --color-ink-soft: #44534a;
   --color-forest: #0c3b2c;
@@ -18,7 +18,7 @@
   --color-amber-ink: #5b3d00;
   --color-danger: #9f1f16;
   --color-danger-bg: #fdecea;
-  --color-line: #dedacd;
+  --color-line: #d7d1c2;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: ui-serif, Georgia, Cambria, "Times New Roman", serif;
@@ -40,6 +40,12 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      rgba(22, 33, 25, 0.075) 1px,
+      transparent 0
+    );
+    background-size: 22px 22px;
   }
 
   ::selection {

@@ -16,7 +16,7 @@ export default function SiteHeader({
         >
           <span
             aria-hidden="true"
-            className="grid size-9 place-items-center rounded-xl bg-forest font-sans text-base font-black text-lime"
+            className="grid size-9 place-items-center rounded-xl bg-forest font-sans text-base font-black text-lime shadow-[3px_3px_0_var(--color-lime)]"
           >
             F
           </span>

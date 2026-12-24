@@ -73,13 +73,6 @@ export function formatUsd(value: number): string {
   return USD.format(normalized);
 }
 
-/** Whole dollars from $100 up, for large headline figures only. */
-export function formatUsdHeadline(value: number): string {
-  return Math.abs(value) >= 100
-    ? formatUsd(Math.round(value)).replace(/\.00$/, "")
-    : formatUsd(value);
-}
-
 const INTEGER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 export function formatInteger(value: number): string {
