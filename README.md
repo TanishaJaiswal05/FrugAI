@@ -3,13 +3,12 @@
 A free web app that turns a description of your LLM workload into a sourced cost breakdown: cheaper models, caching, batch and routing savings. Built for engineers and founders whose API bill keeps growing.
 
 **Live:** https://frugai.shop
-**Demo video:** <!-- TODO link -->
+**Demo video:** https://drive.google.com/file/d/12HI7iAbRSbRo1tIeleDHPWCalrtAw69V/view?usp=sharing
 
 ## Screenshots
 ![Home](docs/screenshots/home.png)
 ![Results](docs/screenshots/results.png)
-![Public shared report](docs/screenshots/report.png)
-![Share card](docs/screenshots/share.png)
+
 
 ## Quick start
 ```bash
