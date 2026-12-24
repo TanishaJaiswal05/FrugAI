@@ -2,11 +2,11 @@
 
 **Hero headline (10 words or fewer):** Your LLM bill has a floor. Find it.
 
-**Subheadline (25 words or fewer):** Describe your workload in plain English and see cheaper models, caching, batch and routing savings, with sources for every price.
+**Subheadline (25 words or fewer):** Describe your workload and see what cheaper models, caching and batching would save. Every price is sourced.
 
 **Primary CTA:** Get my free savings report
 
-*Microcopy under CTA:* No login. Your report appears instantly; email is only asked when you save, share or request a call.
+*Microcopy under CTA:* No signup. 21 models, prices checked 23 Dec 2026.
 
 ## Social proof (MOCKED)
 
