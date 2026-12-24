@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IntakeResponse } from "@/lib/schemas";
 import {
+  fillTypicalValues,
   missingReviewFields,
   providerForReviewLine,
   reviewFieldDomId,
@@ -39,6 +40,7 @@ const completeLine: ReviewLine = {
   repeatedPrefixShare: "60",
   batchableShare: "20",
   inferred: ["avgInputTokens"],
+  assumed: [],
 };
 
 describe("intake review mapping", () => {
@@ -89,6 +91,30 @@ describe("intake review mapping", () => {
       repeatedPrefixShare: 0.6,
       batchableShare: 0.2,
     });
+  });
+
+  it("fills only blank token and share fields and marks them as assumed", () => {
+    const [line] = toReviewLines(intake);
+    const filled = fillTypicalValues({ ...line, taskType: "chat" });
+
+    expect(filled).toMatchObject({
+      avgInputTokens: "2000",
+      avgOutputTokens: "500", // stated by the user, kept
+      repeatedPrefixShare: "60", // read by the AI, kept
+      batchableShare: "0", // unknown, so it can't create a saving
+      assumed: ["avgInputTokens", "batchableShare"],
+    });
+    expect(missingReviewFields(filled)).toEqual([
+      "modelId",
+      "requestsPerMonth",
+    ]);
+  });
+
+  it("does not guess tokens without a task type, and is safe to run twice", () => {
+    const [line] = toReviewLines(intake);
+    const once = fillTypicalValues(line);
+    expect(once.avgInputTokens).toBe("");
+    expect(fillTypicalValues(once)).toEqual(once);
   });
 
   it("blocks confirmation of an incomplete review", () => {

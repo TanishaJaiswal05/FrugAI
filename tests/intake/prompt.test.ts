@@ -9,6 +9,11 @@ import { MODELS } from "@/lib/pricing/models";
 import { QUALITY_REQUIREMENTS, TASK_TYPES } from "@/lib/types";
 
 describe("intake prompt", () => {
+  it("tells the model a team's volume is a total, not a per-person figure", () => {
+    expect(INTAKE_SYSTEM_PROMPT).toContain("total for the whole team");
+    expect(INTAKE_SYSTEM_PROMPT).toContain("60 x 22 = 1320");
+  });
+
   it("lists every allowed enum value", () => {
     for (const task of TASK_TYPES) {
       expect(INTAKE_SYSTEM_PROMPT).toContain(`"${task}"`);

@@ -32,6 +32,51 @@ export interface ReviewLine {
   repeatedPrefixShare: string;
   batchableShare: string;
   inferred: IntakeField[];
+  /** Blanks the user filled with FrugAI's starting values, not the AI's. */
+  assumed: AssumableField[];
+}
+
+export type AssumableField =
+  | "avgInputTokens"
+  | "avgOutputTokens"
+  | "repeatedPrefixShare"
+  | "batchableShare";
+
+/**
+ * Starting token counts per task type for people who do not know theirs.
+ * Judgment calls, not benchmarks (recorded in BUILD_LOG.md "Assumptions").
+ */
+export const TYPICAL_TOKENS: Record<
+  TaskType,
+  { input: number; output: number }
+> = {
+  chat: { input: 2000, output: 500 },
+  classification_extraction: { input: 900, output: 120 },
+  summarisation: { input: 6000, output: 500 },
+  code_generation: { input: 4000, output: 1000 },
+  rag_qa: { input: 5000, output: 500 },
+  agentic: { input: 10000, output: 1000 },
+};
+
+/**
+ * Fill only the blank token and share fields, and mark each one "assumed".
+ * Unknown shares become 0, so an assumption can never create caching or batch
+ * savings. Model, volume, task and quality are left for the user to decide.
+ */
+export function fillTypicalValues(line: ReviewLine): ReviewLine {
+  const next: ReviewLine = { ...line, assumed: [...line.assumed] };
+  const fill = (field: AssumableField, value: number) => {
+    if (next[field].trim()) return;
+    next[field] = String(value);
+    next.assumed.push(field);
+  };
+  if (line.taskType) {
+    fill("avgInputTokens", TYPICAL_TOKENS[line.taskType].input);
+    fill("avgOutputTokens", TYPICAL_TOKENS[line.taskType].output);
+  }
+  fill("repeatedPrefixShare", 0);
+  fill("batchableShare", 0);
+  return next;
 }
 
 export const REVIEW_FIELD_LABELS: Record<ReviewField, string> = {
@@ -84,6 +129,7 @@ export function toReviewLines(data: IntakeResponse): ReviewLine[] {
     repeatedPrefixShare: shareText(line.repeatedPrefixShare),
     batchableShare: shareText(line.batchableShare),
     inferred: [...line.inferred],
+    assumed: [],
   }));
 }
 

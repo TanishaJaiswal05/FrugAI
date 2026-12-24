@@ -11,6 +11,7 @@ import { LIMITS } from "@/lib/guards/limits";
 import {
   INFERRED_EXPLANATIONS,
   REVIEW_FIELD_LABELS,
+  fillTypicalValues,
   missingReviewFields,
   reviewFieldDomId,
   reviewToDraft,
@@ -116,6 +117,7 @@ function ReviewField({
 }) {
   const inferred = field === "label" ? false : line.inferred.includes(field);
   const explanation = field === "label" ? "" : INFERRED_EXPLANATIONS[field];
+  const assumed = (line.assumed as ReviewField[]).includes(field);
   const needsInput = missingReviewFields(line).includes(field);
   const controlId = reviewFieldDomId(line.id, field);
   const hintId = `${controlId}-hint`;
@@ -134,6 +136,11 @@ function ReviewField({
         {inferred ? (
           <span className="rounded-full border border-amber-ink/30 bg-amber-bg px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-ink">
             Inferred
+          </span>
+        ) : null}
+        {assumed ? (
+          <span className="rounded-full border border-line bg-paper-deep px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ink">
+            Assumed
           </span>
         ) : null}
         {needsInput ? (
@@ -324,7 +331,16 @@ export default function IntakeAssistant({
 
   function updateLine(id: string, patch: Partial<ReviewLine>) {
     setLines((current) =>
-      current.map((line) => (line.id === id ? { ...line, ...patch } : line)),
+      current.map((line) =>
+        line.id === id
+          ? {
+              ...line,
+              ...patch,
+              // An edited value is the user's own, no longer our assumption.
+              assumed: line.assumed.filter((field) => !(field in patch)),
+            }
+          : line,
+      ),
     );
     setConfirmMessage(null);
     setErrors((current) => {
@@ -342,6 +358,15 @@ export default function IntakeAssistant({
       return next;
     });
   }
+
+  function applyTypicalValues() {
+    setLines((current) => current.map(fillTypicalValues));
+    setConfirmMessage(null);
+  }
+
+  const canFillTypical = lines.some(
+    (line) => fillTypicalValues(line).assumed.length > line.assumed.length,
+  );
 
   function removeLine(id: string) {
     setLines((current) =>
@@ -571,6 +596,23 @@ export default function IntakeAssistant({
               className="mt-4 rounded-2xl border border-danger/40 bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
             >
               {confirmMessage}
+            </div>
+          ) : null}
+
+          {canFillTypical ? (
+            <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
+                Don’t know your token counts? Start from typical sizes for each
+                task. They are marked “Assumed”, and unknown caching and batch
+                shares are set to 0% so they can’t inflate your savings.
+              </p>
+              <button
+                type="button"
+                onClick={applyTypicalValues}
+                className={`${secondaryButtonClass} shrink-0`}
+              >
+                Fill blanks with typical values
+              </button>
             </div>
           ) : null}
 
