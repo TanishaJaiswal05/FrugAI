@@ -2,7 +2,7 @@
 
 A free web app that turns a description of your LLM workload into a sourced cost breakdown: cheaper models, caching, batch and routing savings. Built for engineers and founders whose API bill keeps growing.
 
-**Live:** https://www.frugai.shop
+**Live:** https://frugai.shop
 **Demo video:** <!-- TODO link -->
 
 ## Screenshots
@@ -25,7 +25,7 @@ npm run check                # lint + type-check + tests
 
 1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) once in the SQL editor. It creates `reports`, `leads` (including optional `role` and `monthly_llm_spend_band` columns), their indexes and constraints, enables Row Level Security with **no** public policies, and revokes `anon`/`authenticated` access. If you already created the tables before those two lead columns existed, run [`supabase/alter_leads_role_spend_band.sql`](supabase/alter_leads_role_spend_band.sql) instead of recreating the tables. If they were created before the "Email me this report" form, also run [`supabase/alter_leads_save_report.sql`](supabase/alter_leads_save_report.sql) before deploying it. Put the project URL in `SUPABASE_URL` and the service-role key in `SUPABASE_SERVICE_ROLE_KEY` (server-only; never `NEXT_PUBLIC_`).
 2. Create a Resend API key and verify a sending domain (or use Resend's onboarding sender for test mail), then set `RESEND_API_KEY` and `EMAIL_FROM` (for example `FrugAI <hello@your-domain>`). `EMAIL_FROM` must accept replies: the confirmation email asks recipients to reply to have their details removed. Every lead confirmation email links to `/report/<id>`; if the visitor has not already created a share link, the server creates a public report row from the workload before saving the lead.
-3. Set `NEXT_PUBLIC_SITE_URL` to the deployed HTTPS URL (production uses `https://www.frugai.shop`) so share links, confirmation emails and OG/Twitter metadata use the right origin. If it is missing or still `localhost` on Vercel, the app uses the project's production domain instead.
+3. Set `NEXT_PUBLIC_SITE_URL` to the deployed HTTPS URL (production uses `https://frugai.shop`) so share links, confirmation emails and OG/Twitter metadata use the right origin. If it is missing or still `localhost` on Vercel, the app uses the project's production domain instead.
 4. Set the Upstash REST URL and token; `/api/intake`, `/api/leads` and `/api/reports` fail closed (503) when Redis is missing or unreachable. Leads and reports also fail closed without Supabase. Resend is optional: a saved lead still returns `201 { ok: true, emailSent: false }` if email is unconfigured or fails.
 
 ### Environment variables

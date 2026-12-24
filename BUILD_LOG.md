@@ -118,7 +118,7 @@
 - Day 6: deploy to Vercel with real env vars, run live lead/share/email smoke tests, add screenshots and the deployed URL, and finish the retro and entrepreneurial docs.
 
 ## Day 6 — 2026-12-23
-**Hours worked:** X
+**Hours worked:** about 2.5 (estimated from commit times)
 **Shipped today:**
 - Engine fixes: batch savings use the uncached cost when caching is skipped, top-three options follow the same caching and batch rules, and the 20% committed discount applies to any positive remaining bill.
 - Leads and sharing: optional role and monthly spend band, confirmation emails that always link to a `/report/<id>` page, and quality-tier badges on public reports.
@@ -134,17 +134,18 @@
 - Submit, then watch the first real reports.
 
 ## Day 7 — 2026-12-24
-**Hours worked:** X
+**Hours worked:** about 3 (estimated from commit times and Claude Code session logs)
 **Shipped today:**
-- Moved the public site to https://www.frugai.shop and switched AI intake to Groq `gpt-oss-120b`; intake now works live.
+- Moved the public site to https://frugai.shop and switched AI intake to Groq `gpt-oss-120b`; intake now works live.
 - With Claude Code: an "Email me this report" form for every result with real savings (visitors saving $50-$999/month had no way to save by email), X and LinkedIn share links, a stronger call to action on shared reports, starting values for unknown token counts, `robots.txt` and `sitemap.xml`.
 - Found the interface too text-heavy. Tried a stripped-down redesign with Claude Code, preferred the original card design, and went back to it with much shorter copy and the assumptions behind a click.
 - Later the same day, replaced that card design with Claude Code: one describe-or-enter-numbers start screen, a waterfall chart of the bill instead of repeated stat cards, share/email/contact in dialogs, and a white, graphite and blue palette with Hanken Grotesk.
 - Ran five descriptions through the live intake and recorded the results in PROMPTS.md.
+- Had Claude Code test the live site end to end: every form, share link, example and phone layout passed, with Lighthouse mobile at 100 in all categories. Results are in TESTS.md.
 **Learned:**
 - Schema-valid output can still be wrong: "25 engineers, 60 PRs per working day" came back as 33,000 requests a month instead of 1,320. The prompt now covers it.
 **Stuck on:**
-- The new prompt fixes that input live (1,320 in two runs), but the same example is in the prompt, so other wordings still need testing.
+- The new prompt fixes that input live (1,320 in two runs), but the same example is in the prompt, so I needed other wordings. A weekday and a weekly volume were each read correctly in one live run; "per customer" wording is untested.
 **Tomorrow:**
 - Nothing planned; submission is today.
 

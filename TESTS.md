@@ -60,4 +60,24 @@ insert/fetch round trip, Resend sender/domain verification and deliverability,
 the proxy + page 404/200 behaviour against a real Supabase row, and OG/Twitter
 card previews on the deployed URL.
 
+## Live site check (2026-12-24)
+
+Run by Claude Code against https://frugai.shop with a headless browser script
+and direct API requests. This is a one-off manual check, not part of CI.
+
+| Area | Result |
+|---|---|
+| Pages | `/`, `/results`, `robots.txt`, `sitemap.xml` and the OG image return 200; unknown pages and missing reports return 404; `www` and `http` redirect to `https://frugai.shop` |
+| AI intake | Description to review to results works; Inferred, Assumed and Needs input tags show; an incomplete review is blocked |
+| Manual form | Live bill, validation, 10-workload limit, remove, reset and draft after reload work |
+| Results | All four examples match the engine; email, price-drop and Meterline options appear at the right savings level |
+| Share, email, Meterline, price drop | Each saved to the real database (201) and the page reported a confirmation email sent, using Resend's test inbox |
+| Public report | Opens in a clean browser, contains no contact details and has its own OG image |
+| API validation | Malformed JSON and invalid leads or reports return 400; a 1,501-character description returns 413; GET returns 405 |
+| Accessibility | axe: 0 violations on home, form, review, results, dialogs and the public report; no sideways scrolling at 375px |
+| Lighthouse mobile, `/` | Performance 100, Accessibility 100, Best Practices 100, SEO 100 |
+
+Not checked live: reaching the rate limits or the daily spend cap, delivery to
+a real inbox, and Supabase row-level security.
+
 <!-- Minimum 8 tests: at least 5 on the cost engine (one MUST prove levers aren't double-counted) and at least 2 on LLM-output validation. Add each new test file here. -->
