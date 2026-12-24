@@ -210,7 +210,7 @@ JSON, in 1.1-2.8 s.
   person", and includes this input as a worked counter-example.
 - **Too many blanks.** The null-over-guess rule worked as intended but left
   people stuck on token counts. Loosening the prompt would hide guesses inside
-  the AI's answer, so the fix is in code: "Fill blanks with typical values" adds
+  the AI's answer, so the fix is in code: "Use typical values" adds
   fixed starting values marked "Assumed", with unknown caching and batch shares
   set to 0%.
 
@@ -219,6 +219,6 @@ JSON, in 1.1-2.8 s.
 | Version | Date | Prompt change | Input that broke it | What changed next |
 |---|---|---|---|---|
 | v1 | 2026-12-21 | First version: schema-shaped output, null-over-guess, `inferred`, delimited description | "25 engineers, roughly 60 PRs per working day" (live run, 2026-12-24) | Period-conversion and team-total rules |
-| v2 | 2026-12-24 | Added the volume-conversion rule and counter-example | Not yet re-run live | - |
+| v2 | 2026-12-24 | Added the volume-conversion rule and counter-example | None yet: the v1 input returned 1,320 in two live runs on 2026-12-24. This is weak evidence, because v2 contains that input as an example | Test "each" and "per person" wording with different numbers |
 
 The prompt currently in `src/lib/intake/prompt.ts` is v2.

@@ -6,7 +6,7 @@
 
 **Primary CTA:** Get my free savings report
 
-*Microcopy under CTA:* No signup. 21 models, prices checked 23 Dec 2026.
+*Microcopy under CTA:* Free, no signup.
 
 ## Social proof (MOCKED)
 

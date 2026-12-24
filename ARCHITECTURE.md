@@ -78,7 +78,7 @@ flowchart LR
 8. **Review.** `IntakeAssistant` renders every extracted line as editable
    fields. Values the model listed in `inferred` carry an "Inferred" badge and
    a short explanation; values that are `null` render empty with a "Needs
-   input" badge. "Fill blanks with typical values" (`fillTypicalValues`,
+   input" badge. "Use typical values" (`fillTypicalValues`,
    deterministic) can fill blank token counts, marked "Assumed", and sets
    unknown prefix and batch shares to 0% so they cannot create savings.
    Confirmation is blocked until every null field has a decision.
@@ -138,8 +138,8 @@ when Redis is missing or errors.
    workload with `StrictWorkloadSchema`. Extra columns such as contact details
    would be dropped. `PublicReportView` re-runs the deterministic engine from
    the stored workload using the current price list rather than a frozen
-   numeric snapshot, and the page says so. Both report pages render the same
-   components from `ReportSections.tsx`, so they cannot drift apart.
+   numeric snapshot, and the page says so. Its top-three option cards include
+   quality-tier and meets/below-bar badges, matching the private results page.
    Missing/unavailable metadata and pages are marked `noindex`.
 6. **OG image.** `src/app/opengraph-image.tsx` prerenders a static 1200×630
    card; `src/app/report/[id]/opengraph-image.tsx` generates a savings-specific
