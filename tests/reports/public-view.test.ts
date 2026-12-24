@@ -30,4 +30,24 @@ describe("PublicReportView", () => {
     expect(html).toContain("one quality tier below your good-enough bar");
     expect(html).toContain("Meets your bar");
   });
+
+  it("draws a waterfall whose five cuts lead from today's bill to the floor", () => {
+    const html = renderToStaticMarkup(
+      createElement(PublicReportView, {
+        report: {
+          id: REPORT_ID,
+          workload: { lines: defaultWorkload().lines },
+          createdAt: "2026-12-22T10:00:00Z",
+        },
+      }),
+    );
+
+    expect(html).toContain("Monthly bill today $900.00, after $177.27.");
+    const cuts = [...html.matchAll(/−\$([\d,.]+)</g)].map((match) =>
+      Number(match[1].replaceAll(",", "")),
+    );
+    expect(cuts.length).toBeGreaterThan(0);
+    const total = cuts.reduce((sum, value) => sum + value, 0);
+    expect(900 - total).toBeCloseTo(177.27, 2);
+  });
 });

@@ -15,6 +15,7 @@ import {
   formatListPrice,
   formatSharePct,
   formatUsd,
+  formatUsdHeadline,
   latestCheckedOn,
   tierLabel,
 } from "@/lib/workload/labels";
@@ -75,6 +76,9 @@ describe("formatting and labels", () => {
   it("formats USD, counts, shares, dates and tier labels deterministically", () => {
     expect(formatUsd(1234.5)).toBe("$1,234.50");
     expect(formatUsd(-0.001)).toBe("$0.00");
+    expect(formatUsdHeadline(1076.86)).toBe("$1,077");
+    expect(formatUsdHeadline(8.78)).toBe("$8.78");
+    expect(formatUsdHeadline(Number.NaN)).toBe("$0.00");
     expect(formatUsd(Number.NaN)).toBe("$0.00");
     expect(formatInteger(125000)).toBe("125,000");
     expect(formatSharePct(0.7)).toBe("70%");

@@ -73,6 +73,22 @@ export function formatUsd(value: number): string {
   return USD.format(normalized);
 }
 
+const USD_WHOLE = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+/**
+ * Headline money: whole dollars from $100 up, cents below that. Charts and
+ * tables keep formatUsd, so exact figures are always on the same page.
+ */
+export function formatUsdHeadline(value: number): string {
+  return Number.isFinite(value) && Math.abs(value) >= 100
+    ? USD_WHOLE.format(value)
+    : formatUsd(value);
+}
+
 const INTEGER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 export function formatInteger(value: number): string {

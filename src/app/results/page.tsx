@@ -17,7 +17,7 @@ export default function ResultsPage() {
       <SiteHeader active="results" />
       <main
         id="main-content"
-        className="mx-auto min-h-[calc(100svh-13.5rem)] w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8"
+        className="mx-auto min-h-[calc(100svh-12rem)] w-full max-w-3xl px-4 pt-8 sm:px-6 sm:pt-12"
       >
         <ResultsView />
       </main>

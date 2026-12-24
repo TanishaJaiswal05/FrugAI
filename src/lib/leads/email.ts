@@ -138,13 +138,13 @@ function renderSaveReportHtml(
 ): string {
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#f3efe4;color:#162119;font-family:Arial,Helvetica,sans-serif;padding:24px">
-    <div style="max-width:560px;margin:0 auto;background:#fffdf6;border:1px solid #d7d1c2;border-radius:16px;padding:24px">
+  <body style="margin:0;background:#f6f6f7;color:#1b1b1f;font-family:Arial,Helvetica,sans-serif;padding:24px">
+    <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e5e8;border-radius:16px;padding:24px">
       <p style="margin:0 0 16px;font-size:16px">${escapeHtml(greeting)}</p>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Here is the FrugAI report you saved.</p>
-      <p style="margin:0 0 16px;padding:12px 14px;background:#e3f0e6;border-radius:10px;font-size:15px;line-height:1.6">${escapeHtml(summary)}</p>
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.6"><a href="${escapeHtml(link)}" style="color:#0d4630;font-weight:bold">Open the report</a></p>
-      <p style="margin:0;font-size:13px;line-height:1.6;color:#44534a">${escapeHtml(SAVE_REPORT_FOOTER)}</p>
+      <p style="margin:0 0 16px;padding:12px 14px;background:#ecf3fd;border-radius:10px;font-size:15px;line-height:1.6">${escapeHtml(summary)}</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6"><a href="${escapeHtml(link)}" style="color:#144aa3;font-weight:bold">Open the report</a></p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#5d5d67">${escapeHtml(SAVE_REPORT_FOOTER)}</p>
     </div>
   </body>
 </html>`;
@@ -162,14 +162,14 @@ function renderPriceDropHtml(
   const safeLink = escapeHtml(link);
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#f3efe4;color:#162119;font-family:Arial,Helvetica,sans-serif;padding:24px">
-    <div style="max-width:560px;margin:0 auto;background:#fffdf6;border:1px solid #d7d1c2;border-radius:16px;padding:24px">
+  <body style="margin:0;background:#f6f6f7;color:#1b1b1f;font-family:Arial,Helvetica,sans-serif;padding:24px">
+    <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e5e8;border-radius:16px;padding:24px">
       <p style="margin:0 0 16px;font-size:16px">${safeGreeting}</p>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6">You asked FrugAI to save this workload for a price-drop check. We stored your email and workload lines so we can follow up if a cheaper qualifying model or price cut appears.</p>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6"><strong>Automated alerts are not live yet:</strong> this is a one-off confirmation of your saved request.</p>
-      <p style="margin:0 0 16px;padding:12px 14px;background:#e3f0e6;border-radius:10px;font-size:15px;line-height:1.6">${safeSummary}</p>
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.6"><a href="${safeLink}" style="color:#0d4630;font-weight:bold">${escapeHtml(linkLead)}</a></p>
-      <p style="margin:0;font-size:13px;line-height:1.6;color:#44534a">Price-drop checks use published list prices, not provider quotes. To have your details removed, reply to this email.</p>
+      <p style="margin:0 0 16px;padding:12px 14px;background:#ecf3fd;border-radius:10px;font-size:15px;line-height:1.6">${safeSummary}</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6"><a href="${safeLink}" style="color:#144aa3;font-weight:bold">${escapeHtml(linkLead)}</a></p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#5d5d67">Price-drop checks use published list prices, not provider quotes. To have your details removed, reply to this email.</p>
     </div>
   </body>
 </html>`;
@@ -192,14 +192,14 @@ function renderMeterlineHtml(
     : "";
   return `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#f3efe4;color:#162119;font-family:Arial,Helvetica,sans-serif;padding:24px">
-    <div style="max-width:560px;margin:0 auto;background:#fffdf6;border:1px solid #d7d1c2;border-radius:16px;padding:24px">
+  <body style="margin:0;background:#f6f6f7;color:#1b1b1f;font-family:Arial,Helvetica,sans-serif;padding:24px">
+    <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e5e8;border-radius:16px;padding:24px">
       <p style="margin:0 0 16px;font-size:16px">${safeGreeting}</p>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Thanks for asking about Meterline committed capacity${company}. We have saved your request so Meterline can follow up at this email address.</p>
-      <p style="margin:0 0 16px;padding:12px 14px;background:#e3f0e6;border-radius:10px;font-size:15px;line-height:1.6">${safeSummary}</p>
+      <p style="margin:0 0 16px;padding:12px 14px;background:#ecf3fd;border-radius:10px;font-size:15px;line-height:1.6">${safeSummary}</p>
       ${note}
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.6"><a href="${safeLink}" style="color:#0d4630;font-weight:bold">Open the ${escapeHtml(linkLead)}</a></p>
-      <p style="margin:0;font-size:13px;line-height:1.6;color:#44534a">Committed-capacity pricing is a modelled assumption (${committedPct}% off the bill remaining after the other levers), not a provider quote. Meterline will confirm real terms directly.</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6"><a href="${safeLink}" style="color:#144aa3;font-weight:bold">Open the ${escapeHtml(linkLead)}</a></p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#5d5d67">Committed-capacity pricing is a modelled assumption (${committedPct}% off the bill remaining after the other levers), not a provider quote. Meterline will confirm real terms directly.</p>
     </div>
   </body>
 </html>`;

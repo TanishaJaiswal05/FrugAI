@@ -47,15 +47,15 @@ const MAX_BODY_BYTES = 16_384;
 const MESSAGES = {
   invalid: "Type a sentence or two about your workload, then try again.",
   rateLimited:
-    "You've reached the AI intake limit for this hour. The manual form below works the same way.",
+    "You've reached the AI intake limit for this hour. Enter your numbers here instead.",
   paused:
-    "AI intake is paused for today to stay inside this free tool's budget. The manual form below works the same way.",
+    "AI intake is paused for today to stay inside this free tool's budget. Enter your numbers here instead.",
   unavailable:
-    "AI intake is unavailable right now. The manual form below works the same way.",
+    "AI intake is unavailable right now. Enter your numbers here instead.",
   timeout:
-    "The AI took too long to answer. The manual form below works the same way.",
+    "The AI took too long to answer. Enter your numbers here instead.",
   unreadable:
-    "The AI's answer could not be read safely. The manual form below works the same way.",
+    "The AI's answer could not be read safely. Enter your numbers here instead.",
 } as const;
 
 function failure(status: number, message: string, paused = false): Response {
@@ -73,13 +73,13 @@ function failure(status: number, message: string, paused = false): Response {
 function tooLong(length: number): string {
   const max = LIMITS.maxIntakeChars.toLocaleString("en-US");
   const actual = length.toLocaleString("en-US");
-  return `That description is ${actual} characters. Keep it to ${max} or fewer, or use the manual form below.`;
+  return `That description is ${actual} characters. Keep it to ${max} or fewer, or enter your numbers instead.`;
 }
 
 function bodyTooLarge(): string {
   return `That request is too large. Keep the description to ${LIMITS.maxIntakeChars.toLocaleString(
     "en-US",
-  )} characters or fewer, or use the manual form below.`;
+  )} characters or fewer, or enter your numbers instead.`;
 }
 
 export function createIntakeHandler(deps: IntakeDeps) {

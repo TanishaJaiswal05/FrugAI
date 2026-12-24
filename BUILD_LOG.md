@@ -139,6 +139,7 @@
 - Moved the public site to https://www.frugai.shop and switched AI intake to Groq `gpt-oss-120b`; intake now works live.
 - With Claude Code: an "Email me this report" form for every result with real savings (visitors saving $50-$999/month had no way to save by email), X and LinkedIn share links, a stronger call to action on shared reports, starting values for unknown token counts, `robots.txt` and `sitemap.xml`.
 - Found the interface too text-heavy. Tried a stripped-down redesign with Claude Code, preferred the original card design, and went back to it with much shorter copy and the assumptions behind a click.
+- Later the same day, replaced that card design with Claude Code: one describe-or-enter-numbers start screen, a waterfall chart of the bill instead of repeated stat cards, share/email/contact in dialogs, and a white, graphite and blue palette with Hanken Grotesk.
 - Ran five descriptions through the live intake and recorded the results in PROMPTS.md.
 **Learned:**
 - Schema-valid output can still be wrong: "25 engineers, 60 PRs per working day" came back as 33,000 requests a month instead of 1,320. The prompt now covers it.

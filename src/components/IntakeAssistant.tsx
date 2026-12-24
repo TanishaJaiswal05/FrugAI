@@ -7,10 +7,14 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import LineFields, {
+  type FieldTag,
+  type LineValues,
+} from "@/components/LineFields";
+import { primaryButton, quietButton, secondaryButton } from "@/components/ui";
 import { LIMITS } from "@/lib/guards/limits";
 import {
   INFERRED_EXPLANATIONS,
-  REVIEW_FIELD_LABELS,
   fillTypicalValues,
   missingReviewFields,
   reviewFieldDomId,
@@ -19,220 +23,73 @@ import {
   type ReviewField,
   type ReviewLine,
 } from "@/lib/intake/review";
-import { MODELS } from "@/lib/pricing/models";
-import {
-  IntakeResponseSchema,
-  WORKLOAD_LIMITS,
-} from "@/lib/schemas";
-import {
-  PROVIDERS,
-  QUALITY_REQUIREMENTS,
-  TASK_TYPES,
-  type Provider,
-} from "@/lib/types";
+import { IntakeResponseSchema } from "@/lib/schemas";
 import {
   validateDraft,
   type DraftField,
   type LineFieldErrors,
   type WorkloadDraft,
 } from "@/lib/workload/form";
-import {
-  PROVIDER_LABELS,
-  QUALITY_OPTION_LABELS,
-  TASK_OPTION_LABELS,
-} from "@/lib/workload/labels";
 
 /**
- * Optional plain-English intake.
+ * Plain-English intake.
  *
  * The AI only extracts fields. Nothing is costed until the user edits and
- * confirms the review screen, and every failure leaves the typed text intact
- * and moves focus to the manual form.
+ * confirms the review screen, and every failure keeps the typed text and hands
+ * over to the manual form.
  */
 
 type Phase = "idle" | "loading" | "review" | "error" | "paused";
 
 const GENERIC_ERROR =
-  "We couldn't use the AI answer this time. The manual form below works the same way.";
+  "We couldn’t use the AI answer this time. Enter your numbers here instead.";
 const GENERIC_PAUSED =
-  "AI intake is paused right now. The manual form below works the same way.";
+  "AI intake is paused right now. Enter your numbers here instead.";
 /** Client-side backstop if the server/network never answers. */
 const INTAKE_REQUEST_TIMEOUT_MS = 25_000;
 
 const FIELD_ORDER: ReviewField[] = [
   "label",
   "modelId",
+  "taskType",
   "requestsPerMonth",
   "avgInputTokens",
   "avgOutputTokens",
-  "taskType",
   "quality",
   "repeatedPrefixShare",
   "batchableShare",
 ];
 
-const primaryButtonClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-forest-deep disabled:cursor-not-allowed disabled:opacity-45";
-
-const secondaryButtonClass =
-  "inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink transition-colors hover:border-ink-soft/50 hover:bg-paper disabled:cursor-not-allowed disabled:opacity-45";
-
-function inputClass(problem: boolean, extra = ""): string {
-  return [
-    "w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-ink transition-colors placeholder:text-ink-soft",
-    problem ? "border-danger bg-danger-bg/50" : "border-line hover:border-ink-soft/50",
-    extra,
-  ].join(" ");
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function focusManualForm(): void {
-  window.requestAnimationFrame(() => {
-    const form = document.getElementById("manual-workload-form");
-    if (!form) return;
-    form.focus({ preventScroll: true });
-    form.scrollIntoView({ block: "start", behavior: "smooth" });
-  });
-}
-
-type ControlProps = {
-  id: string;
-  "aria-invalid"?: true;
-  "aria-describedby"?: string;
-};
-
-function ReviewField({
-  line,
-  field,
-  error,
-  children,
-}: {
-  line: ReviewLine;
-  field: ReviewField;
-  error: string | undefined;
-  children: (props: ControlProps) => ReactNode;
-}) {
-  const inferred = field === "label" ? false : line.inferred.includes(field);
-  const explanation = field === "label" ? "" : INFERRED_EXPLANATIONS[field];
-  const assumed = (line.assumed as ReviewField[]).includes(field);
-  const needsInput = missingReviewFields(line).includes(field);
-  const controlId = reviewFieldDomId(line.id, field);
-  const hintId = `${controlId}-hint`;
-  const errorId = `${controlId}-error`;
-  const describedBy =
-    [inferred ? hintId : null, error ? errorId : null]
-      .filter(Boolean)
-      .join(" ") || undefined;
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={controlId} className="text-sm font-semibold text-ink">
-          {REVIEW_FIELD_LABELS[field]}
-        </label>
-        {inferred ? (
-          <span className="rounded-full border border-amber-ink/30 bg-amber-bg px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-ink">
-            Inferred
-          </span>
-        ) : null}
-        {assumed ? (
-          <span className="rounded-full border border-line bg-paper-deep px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ink">
-            Assumed
-          </span>
-        ) : null}
-        {needsInput ? (
-          <span className="rounded-full border border-danger/40 bg-danger-bg px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-danger">
-            Needs input
-          </span>
-        ) : null}
-      </div>
-      {inferred ? (
-        <p id={hintId} className="mt-1 text-xs leading-relaxed text-amber-ink">
-          {explanation}
-        </p>
-      ) : null}
-      <div className={inferred ? "mt-2" : "mt-1.5"}>
-        {children({
-          id: controlId,
-          "aria-invalid": error || needsInput ? true : undefined,
-          "aria-describedby": describedBy,
-        })}
-      </div>
-      {error ? (
-        <p id={errorId} className="mt-1.5 text-sm font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function ReviewTextField({
-  line,
-  field,
-  value,
-  onChange,
-  error,
-  type = "text",
-  inputMode,
-  min,
-  max,
-  step,
-  placeholder,
-  suffix,
-}: {
-  line: ReviewLine;
-  field: ReviewField;
-  value: string;
-  onChange: (value: string) => void;
-  error: string | undefined;
-  type?: "text" | "number";
-  inputMode?: "numeric" | "decimal";
-  min?: number;
-  max?: number;
-  step?: number | "any";
-  placeholder?: string;
-  suffix?: string;
-}) {
-  const problem = !!error || missingReviewFields(line).includes(field);
-  return (
-    <ReviewField line={line} field={field} error={error}>
-      {(props) => (
-        <div className={suffix ? "relative" : undefined}>
-          <input
-            {...props}
-            type={type}
-            inputMode={inputMode}
-            min={min}
-            max={max}
-            step={step}
-            placeholder={placeholder}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            className={inputClass(problem, suffix ? "pr-9" : "")}
-          />
-          {suffix ? (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm font-semibold text-ink-soft"
-            >
-              {suffix}
-            </span>
-          ) : null}
-        </div>
-      )}
-    </ReviewField>
-  );
+/** Mark every value the visitor did not state themselves. */
+function reviewTags(line: ReviewLine): Partial<Record<ReviewField, FieldTag>> {
+  const tags: Partial<Record<ReviewField, FieldTag>> = {};
+  for (const field of line.inferred) {
+    tags[field] = { text: "Inferred", hint: INFERRED_EXPLANATIONS[field] };
+  }
+  for (const field of line.assumed) {
+    tags[field] = { text: "Assumed", hint: "A typical starting value." };
+  }
+  for (const field of missingReviewFields(line)) {
+    tags[field] = { text: "Needs input", urgent: true };
+  }
+  return tags;
 }
 
 export default function IntakeAssistant({
   onConfirm,
+  onFallback,
+  children,
 }: {
   /** Persist the confirmed draft and navigate. Returns false if storage failed. */
   onConfirm: (draft: WorkloadDraft) => boolean;
+  /** Hand over to the manual form when the AI can't answer. */
+  onFallback: (message: string) => void;
+  /** Shown under the composer, and hidden during review. */
+  children?: ReactNode;
 }) {
   const [description, setDescription] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -266,7 +123,7 @@ export default function IntakeAssistant({
     if (overLimit) {
       setPhase("error");
       setMessage(
-        `Remove ${(description.length - max).toLocaleString("en-US")} characters, or use the manual form below.`,
+        `Remove ${(description.length - max).toLocaleString("en-US")} characters to continue.`,
       );
       textareaRef.current?.focus();
       return;
@@ -302,7 +159,7 @@ export default function IntakeAssistant({
               : GENERIC_ERROR;
         setPhase(isPaused ? "paused" : "error");
         setMessage(text);
-        focusManualForm();
+        onFallback(text);
         return;
       }
 
@@ -310,26 +167,25 @@ export default function IntakeAssistant({
       if (!parsed.success) {
         setPhase("error");
         setMessage(GENERIC_ERROR);
-        focusManualForm();
+        onFallback(GENERIC_ERROR);
         return;
       }
 
       setLines(toReviewLines(parsed.data));
       setPhase("review");
     } catch {
+      const text = controller.signal.aborted
+        ? "The AI took too long to answer. Enter your numbers here instead."
+        : GENERIC_ERROR;
       setPhase("error");
-      setMessage(
-        controller.signal.aborted
-          ? "The AI took too long to answer. The manual form below works the same way."
-          : GENERIC_ERROR,
-      );
-      focusManualForm();
+      setMessage(text);
+      onFallback(text);
     } finally {
       clearTimeout(timer);
     }
   }
 
-  function updateLine(id: string, patch: Partial<ReviewLine>) {
+  function updateLine(id: string, patch: Partial<LineValues>) {
     setLines((current) =>
       current.map((line) =>
         line.id === id
@@ -427,7 +283,7 @@ export default function IntakeAssistant({
 
     if (!onConfirm(draft)) {
       setConfirmMessage(
-        "Your browser blocked local storage, so the results page can't load this estimate. Allow site storage or open this page in another browser.",
+        "Your browser blocked local storage, so the results page can’t load this estimate. Allow site storage, then try again.",
       );
     }
   }
@@ -441,416 +297,173 @@ export default function IntakeAssistant({
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   }
 
-  return (
-    <div className="space-y-5">
+  if (phase === "review" && lines.length > 0) {
+    return (
       <section
-        aria-labelledby="intake-heading"
-        className="rounded-3xl border border-line bg-card p-5 shadow-[4px_4px_0_var(--color-line)] sm:p-6"
+        aria-labelledby="intake-review-heading"
+        className="rounded-3xl border border-line p-5 text-left sm:p-8"
       >
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-leaf-dark">
-          Optional
-        </p>
-        <h3
-          id="intake-heading"
-          className="mt-1 font-display text-xl font-bold text-forest-deep"
-        >
-          Describe your workload in plain English
-        </h3>
-        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-ink-soft">
-          AI fills in the form. You check it before we calculate.
-        </p>
-
-        <form
-          noValidate
-          onSubmit={handleIntake}
-          aria-busy={loading}
-          className="mt-4"
-        >
-          <label
-            htmlFor="intake-description"
-            className="sr-only"
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2
+              id="intake-review-heading"
+              ref={reviewHeadingRef}
+              tabIndex={-1}
+              className="text-xl font-semibold tracking-tight focus:outline-none"
+            >
+              Check what we read
+            </h2>
+            <p className="mt-1 text-[15px] text-ink-soft">
+              Correct anything that looks off. Tagged values are not your exact
+              words.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={startOver}
+            className={`${quietButton} -mr-2 -mt-1.5 shrink-0`}
           >
-            Your workload in plain English
-          </label>
-          <textarea
-            id="intake-description"
-            ref={textareaRef}
-            rows={4}
-            value={description}
-            readOnly={loading}
-            aria-invalid={overLimit ? true : undefined}
-            aria-describedby={`intake-counter${
-              message && (phase === "error" || paused) ? " intake-message" : ""
-            }`}
-            onChange={(event) => {
-              setDescription(event.target.value);
-              if (phase === "error" || phase === "paused") {
-                setPhase("idle");
-                setMessage(null);
-              }
-            }}
-            placeholder="We run a support bot on GPT-6.2 Sol, about 40k chats a month, plus a nightly job that tags 200k tickets a month."
-            className={inputClass(overLimit, "mt-2 min-h-28 resize-y")}
-          />
-          <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p
-                id="intake-counter"
-                className={`text-xs font-semibold ${
-                  overLimit ? "text-danger" : "text-ink-soft"
-                }`}
-              >
-                {description.length.toLocaleString("en-US")} /{" "}
-                {max.toLocaleString("en-US")} characters
-              </p>
-              <p className="sr-only" role="status">
-                {overLimit
-                  ? `Too long by ${(
-                      description.length - max
-                    ).toLocaleString("en-US")} characters.`
-                  : ""}
-              </p>
-            </div>
-            <button
-              type="submit"
-              disabled={loading || paused || description.trim() === ""}
-              className={primaryButtonClass}
-            >
-              {loading ? "Reading…" : paused ? "AI paused today" : "Extract workload"}
-              {loading ? null : <span aria-hidden="true">→</span>}
-            </button>
-          </div>
-        </form>
+            Start over
+          </button>
+        </div>
 
-        <p role="status" aria-live="polite" className="mt-2 text-sm text-ink-soft">
-          {loading
-            ? "Reading your description. This usually takes a few seconds."
-            : ""}
-        </p>
-
-        {message && (phase === "error" || paused) ? (
-          <div
-            id="intake-message"
-            role="alert"
-            className={`mt-3 rounded-2xl border px-4 py-3 text-sm font-medium ${
-              paused
-                ? "border-amber-ink/20 bg-amber-bg text-amber-ink"
-                : "border-danger/40 bg-danger-bg text-danger"
-            }`}
-          >
-            <p>{message}</p>
-            <button
-              type="button"
-              onClick={focusManualForm}
-              className="mt-2 inline-flex min-h-9 items-center rounded-lg border border-current/30 px-3 py-1.5 text-xs font-bold underline underline-offset-4"
-            >
-              Go to the manual form
-            </button>
-          </div>
-        ) : null}
-      </section>
-
-      {phase === "review" && lines.length > 0 ? (
-        <section
-          aria-labelledby="intake-review-heading"
-          className="rounded-3xl border-2 border-leaf/40 bg-mint/40 p-5 shadow-[4px_4px_0_var(--color-line)] sm:p-6"
-        >
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-            <div>
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-leaf-dark">
-                Step 1.5 · check the extraction
-              </p>
-              <h3
-                id="intake-review-heading"
-                ref={reviewHeadingRef}
-                tabIndex={-1}
-                className="mt-1 font-display text-xl font-bold text-forest-deep focus:outline-none"
-              >
-                Review what the AI read
-              </h3>
-              <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-soft">
-                Fill anything marked “Needs input” and check “Inferred” values.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={startOver}
-              className={secondaryButtonClass}
-            >
-              Start over
-            </button>
-          </div>
-
-          {confirmMessage ? (
-            <div
-              role="alert"
-              className="mt-4 rounded-2xl border border-danger/40 bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
-            >
-              {confirmMessage}
-            </div>
-          ) : null}
-
-          {canFillTypical ? (
-            <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-                Not sure about tokens? We’ll add typical sizes, marked “Assumed”.
-                Unknown caching and batch stay at 0%.
-              </p>
-              <button
-                type="button"
-                onClick={applyTypicalValues}
-                className={`${secondaryButtonClass} shrink-0`}
-              >
-                Use typical values
-              </button>
-            </div>
-          ) : null}
-
-          <div className="mt-5 space-y-4">
-            {lines.map((line, index) => (
-              <fieldset
-                key={line.id}
-                className="rounded-2xl border border-line bg-card p-4 sm:p-5"
-              >
-                <legend className="sr-only">
-                  Extracted workload line {index + 1}
-                </legend>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/80 pb-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="grid size-7 shrink-0 place-items-center rounded-lg bg-forest font-mono text-xs font-bold text-lime"
-                    >
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <p className="min-w-0 break-words font-bold text-ink">
-                      {line.label.trim() || `Line ${index + 1}`}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeLine(line.id)}
-                    disabled={lines.length <= 1}
-                    aria-label={`Remove extracted line ${index + 1}`}
-                    className="inline-flex min-h-9 items-center rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink-soft transition-colors hover:border-danger/40 hover:text-danger disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    Remove line
-                  </button>
-                </div>
-
-                <div className="mt-4 grid gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="sm:col-span-2">
-                    <ReviewTextField
-                      line={line}
-                      field="label"
-                      value={line.label}
-                      onChange={(value) => updateLine(line.id, { label: value })}
-                      error={errors[line.id]?.label}
-                      placeholder="e.g. Support chat"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <ReviewField
-                      line={line}
-                      field="modelId"
-                      error={errors[line.id]?.modelId}
-                    >
-                      {(props) => (
-                        <select
-                          {...props}
-                          value={line.modelId}
-                          onChange={(event) =>
-                            updateLine(line.id, { modelId: event.target.value })
-                          }
-                          className={inputClass(
-                            !!errors[line.id]?.modelId ||
-                              missingReviewFields(line).includes("modelId"),
-                          )}
-                        >
-                          <option value="">Choose a model…</option>
-                          {PROVIDERS.map((provider: Provider) => {
-                            const models = MODELS.filter(
-                              (model) => model.provider === provider,
-                            );
-                            if (models.length === 0) return null;
-                            return (
-                              <optgroup
-                                key={provider}
-                                label={PROVIDER_LABELS[provider]}
-                              >
-                                {models.map((model) => (
-                                  <option key={model.id} value={model.id}>
-                                    {model.displayName}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            );
-                          })}
-                        </select>
-                      )}
-                    </ReviewField>
-                  </div>
-
-                  <ReviewTextField
-                    line={line}
-                    field="requestsPerMonth"
-                    value={line.requestsPerMonth}
-                    onChange={(value) =>
-                      updateLine(line.id, { requestsPerMonth: value })
-                    }
-                    error={errors[line.id]?.requestsPerMonth}
-                    type="number"
-                    inputMode="numeric"
-                    min={WORKLOAD_LIMITS.requestsPerMonth.min}
-                    max={WORKLOAD_LIMITS.requestsPerMonth.max}
-                    step={1}
-                    placeholder="100000"
-                  />
-
-                  <ReviewTextField
-                    line={line}
-                    field="avgInputTokens"
-                    value={line.avgInputTokens}
-                    onChange={(value) =>
-                      updateLine(line.id, { avgInputTokens: value })
-                    }
-                    error={errors[line.id]?.avgInputTokens}
-                    type="number"
-                    inputMode="numeric"
-                    min={WORKLOAD_LIMITS.avgInputTokens.min}
-                    max={WORKLOAD_LIMITS.avgInputTokens.max}
-                    step={1}
-                    placeholder="2000"
-                  />
-
-                  <ReviewTextField
-                    line={line}
-                    field="avgOutputTokens"
-                    value={line.avgOutputTokens}
-                    onChange={(value) =>
-                      updateLine(line.id, { avgOutputTokens: value })
-                    }
-                    error={errors[line.id]?.avgOutputTokens}
-                    type="number"
-                    inputMode="numeric"
-                    min={WORKLOAD_LIMITS.avgOutputTokens.min}
-                    max={WORKLOAD_LIMITS.avgOutputTokens.max}
-                    step={1}
-                    placeholder="500"
-                  />
-
-                  <ReviewField
-                    line={line}
-                    field="taskType"
-                    error={errors[line.id]?.taskType}
-                  >
-                    {(props) => (
-                      <select
-                        {...props}
-                        value={line.taskType}
-                        onChange={(event) =>
-                          updateLine(line.id, {
-                            taskType: event.target.value as ReviewLine["taskType"],
-                          })
-                        }
-                        className={inputClass(
-                          !!errors[line.id]?.taskType ||
-                            missingReviewFields(line).includes("taskType"),
-                        )}
-                      >
-                        <option value="">Choose a task type…</option>
-                        {TASK_TYPES.map((task) => (
-                          <option key={task} value={task}>
-                            {TASK_OPTION_LABELS[task]}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </ReviewField>
-
-                  <ReviewField
-                    line={line}
-                    field="quality"
-                    error={errors[line.id]?.quality}
-                  >
-                    {(props) => (
-                      <select
-                        {...props}
-                        value={line.quality}
-                        onChange={(event) =>
-                          updateLine(line.id, {
-                            quality: event.target.value as ReviewLine["quality"],
-                          })
-                        }
-                        className={inputClass(
-                          !!errors[line.id]?.quality ||
-                            missingReviewFields(line).includes("quality"),
-                        )}
-                      >
-                        <option value="">Choose a quality bar…</option>
-                        {QUALITY_REQUIREMENTS.map((quality) => (
-                          <option key={quality} value={quality}>
-                            {QUALITY_OPTION_LABELS[quality]}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </ReviewField>
-
-                  <ReviewTextField
-                    line={line}
-                    field="repeatedPrefixShare"
-                    value={line.repeatedPrefixShare}
-                    onChange={(value) =>
-                      updateLine(line.id, { repeatedPrefixShare: value })
-                    }
-                    error={errors[line.id]?.repeatedPrefixShare}
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={100}
-                    step="any"
-                    placeholder="50"
-                    suffix="%"
-                  />
-
-                  <ReviewTextField
-                    line={line}
-                    field="batchableShare"
-                    value={line.batchableShare}
-                    onChange={(value) =>
-                      updateLine(line.id, { batchableShare: value })
-                    }
-                    error={errors[line.id]?.batchableShare}
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={100}
-                    step="any"
-                    placeholder="20"
-                    suffix="%"
-                  />
-                </div>
-              </fieldset>
-            ))}
-          </div>
-
-          <div className="mt-5 flex flex-col gap-4 rounded-2xl bg-forest p-4 text-white sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm leading-relaxed text-mist">
-              Everything look right?
+        {canFillTypical ? (
+          <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[15px] text-ink">
+              Don’t know your token counts?
+              <span className="block text-sm text-ink-soft">
+                Typical sizes work as a start. Unknown shares become 0%.
+              </span>
             </p>
             <button
               type="button"
-              onClick={handleConfirm}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-lime px-5 py-2.5 text-sm font-bold text-forest-deep transition-colors hover:bg-white"
+              onClick={applyTypicalValues}
+              className={secondaryButton}
             >
-              Confirm and calculate
-              <span aria-hidden="true">→</span>
+              Use typical values
             </button>
           </div>
-        </section>
+        ) : null}
+
+        <div className="mt-6 divide-y divide-line">
+          {lines.map((line, index) => (
+            <LineFields
+              key={line.id}
+              legend={`Extracted workload ${index + 1}`}
+              values={line}
+              errors={errors[line.id] ?? {}}
+              tags={reviewTags(line)}
+              fieldId={(field) => reviewFieldDomId(line.id, field)}
+              onChange={(patch) => updateLine(line.id, patch)}
+              onRemove={
+                lines.length > 1 ? () => removeLine(line.id) : undefined
+              }
+            />
+          ))}
+        </div>
+
+        {confirmMessage ? (
+          <p
+            role="alert"
+            className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-[15px] text-danger"
+          >
+            {confirmMessage}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          onClick={handleConfirm}
+          className={`${primaryButton} w-full sm:w-auto`}
+        >
+          See my savings
+        </button>
+      </section>
+    );
+  }
+
+  const showMessage = !!message && (phase === "error" || paused);
+  // The counter only matters near the limit.
+  const showCounter = description.length > max * 0.8;
+
+  return (
+    <>
+      <form
+        noValidate
+        onSubmit={handleIntake}
+        aria-busy={loading}
+        className={`rounded-3xl border bg-canvas p-3 text-left shadow-[0_2px_12px_rgb(27_27_31/0.06)] transition-colors focus-within:border-ink-soft ${
+          overLimit ? "border-danger" : "border-line-strong"
+        }`}
+      >
+        <label htmlFor="intake-description" className="sr-only">
+          Your workload in plain English
+        </label>
+        <textarea
+          id="intake-description"
+          ref={textareaRef}
+          rows={3}
+          value={description}
+          readOnly={loading}
+          aria-invalid={overLimit ? true : undefined}
+          aria-describedby={`intake-counter${showMessage ? " intake-message" : ""}`}
+          onChange={(event) => {
+            setDescription(event.target.value);
+            if (phase === "error" || phase === "paused") {
+              setPhase("idle");
+              setMessage(null);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          placeholder="We run a support bot on GPT-6.2 Sol, about 40k chats a month, plus a nightly job that tags 200k tickets a month."
+          className="block max-h-80 min-h-24 w-full resize-none bg-transparent px-2.5 py-2 text-[17px] leading-relaxed text-ink [field-sizing:content] placeholder:text-ink-soft focus:outline-none"
+        />
+        <div className="flex items-center justify-between gap-3 pl-2.5">
+          <p
+            id="intake-counter"
+            className={`text-sm ${overLimit ? "text-danger" : "text-ink-soft"} ${
+              showCounter ? "" : "sr-only"
+            }`}
+          >
+            {description.length.toLocaleString("en-US")} /{" "}
+            {max.toLocaleString("en-US")} characters
+          </p>
+          <p role="status" className="text-sm text-ink-soft">
+            {loading
+              ? "Reading your description…"
+              : overLimit
+                ? `Too long by ${(description.length - max).toLocaleString("en-US")}`
+                : ""}
+          </p>
+          <button
+            type="submit"
+            disabled={loading || paused || description.trim() === ""}
+            className={primaryButton}
+          >
+            {loading ? "Reading" : paused ? "AI paused" : "Estimate my bill"}
+          </button>
+        </div>
+      </form>
+
+      {showMessage ? (
+        <p
+          id="intake-message"
+          role="alert"
+          className="mt-3 rounded-xl bg-surface px-4 py-3 text-left text-[15px] text-ink"
+        >
+          {message}
+        </p>
       ) : null}
-    </div>
+
+      {children}
+    </>
   );
 }

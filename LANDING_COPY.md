@@ -2,11 +2,9 @@
 
 **Hero headline (10 words or fewer):** Your LLM bill has a floor. Find it.
 
-**Subheadline (25 words or fewer):** Describe your workload and see what cheaper models, caching and batching would save. Every price is sourced.
+**Subheadline (25 words or fewer):** Tell us what you run. See what it should cost. Free, no signup.
 
-**Primary CTA:** Get my free savings report
-
-*Microcopy under CTA:* Free, no signup.
+**Primary CTA:** Estimate my bill
 
 ## Social proof (MOCKED)
 

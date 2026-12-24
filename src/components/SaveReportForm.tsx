@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { ChevronIcon } from "@/components/icons";
+import { fieldLabel, inputClass, primaryButton } from "@/components/ui";
 import {
   MONTHLY_LLM_SPEND_BANDS,
   MONTHLY_LLM_SPEND_BAND_LABELS,
@@ -9,10 +11,6 @@ import {
 } from "@/lib/leads/schema";
 import { submitLead } from "@/lib/leads/submit";
 import type { WorkloadLine } from "@/lib/types";
-
-const labelClass = "block text-sm font-semibold text-ink";
-const fieldClass =
-  "mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft";
 
 /** Emails a permanent link to the report. Only shown once results are visible. */
 export default function SaveReportForm({
@@ -56,127 +54,111 @@ export default function SaveReportForm({
     setSaved({ emailSent: response.emailSent });
   }
 
-  return (
-    <section
-      aria-labelledby="save-report-heading"
-      className="rounded-3xl border border-line bg-card p-5 shadow-[6px_6px_0_var(--color-line)] sm:p-7"
-    >
-      <h2
-        id="save-report-heading"
-        className="font-display text-2xl font-bold text-forest-deep"
-      >
-        Email me this report
-      </h2>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">
-        Get a link you can reopen or forward.
+  if (saved) {
+    return (
+      <p role="status" className="rounded-xl bg-surface px-4 py-3 text-[15px]">
+        {saved.emailSent
+          ? "Report saved. Check your inbox for the link."
+          : "Report saved, but we couldn’t send the email right now. Use Share to keep a copy."}
       </p>
+    );
+  }
 
-      {saved ? (
+  return (
+    <form onSubmit={handleSubmit} noValidate>
+      <label htmlFor="save-report-email" className={fieldLabel}>
+        Email address
+      </label>
+      <input
+        id="save-report-email"
+        type="email"
+        required
+        autoComplete="email"
+        placeholder="you@company.com"
+        maxLength={254}
+        value={email}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "save-report-error" : undefined}
+        onChange={(event) => {
+          setEmail(event.target.value);
+          setError(null);
+        }}
+        className={inputClass(!!error, "mt-1.5")}
+      />
+      {error ? (
         <p
-          role="status"
-          className="mt-4 rounded-xl bg-mint px-3.5 py-2.5 text-sm font-medium text-leaf-dark"
+          id="save-report-error"
+          role="alert"
+          className="mt-2 text-sm text-danger"
         >
-          {saved.emailSent
-            ? "Report saved. Check your inbox for the link."
-            : "Report saved, but we couldn’t send the email right now. Use “Create share link” above to keep a copy."}
+          {error}
         </p>
-      ) : (
-        <form onSubmit={handleSubmit} noValidate className="mt-4 max-w-2xl">
-          <label htmlFor="save-report-email" className={labelClass}>
-            Email address
-          </label>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <input
-              id="save-report-email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@company.com"
-              maxLength={254}
-              value={email}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "save-report-error" : undefined}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setError(null);
-              }}
-              className={fieldClass}
-            />
-            <button
-              type="submit"
-              disabled={pending}
-              className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl bg-forest px-5 py-2.5 text-base font-bold text-white transition-colors hover:bg-forest-deep disabled:cursor-wait disabled:opacity-60"
-            >
-              {pending ? "Saving…" : "Email my report"}
-            </button>
-          </div>
-          {error ? (
-            <p
-              id="save-report-error"
-              role="alert"
-              className="mt-2 text-sm font-medium text-danger"
-            >
-              {error}
-            </p>
-          ) : null}
+      ) : null}
 
-          <details className="mt-3">
-            <summary className="cursor-pointer py-2 text-sm font-semibold text-forest-deep">
-              Add company details (optional)
-            </summary>
-            <div className="mt-2 grid gap-3 sm:grid-cols-3">
-              <div>
-                <label htmlFor="save-report-company" className={labelClass}>
-                  Company
-                </label>
-                <input
-                  id="save-report-company"
-                  type="text"
-                  autoComplete="organization"
-                  maxLength={120}
-                  value={company}
-                  onChange={(event) => setCompany(event.target.value)}
-                  className={fieldClass}
-                />
-              </div>
-              <div>
-                <label htmlFor="save-report-role" className={labelClass}>
-                  Role
-                </label>
-                <input
-                  id="save-report-role"
-                  type="text"
-                  autoComplete="organization-title"
-                  maxLength={100}
-                  value={role}
-                  onChange={(event) => setRole(event.target.value)}
-                  className={fieldClass}
-                />
-              </div>
-              <div>
-                <label htmlFor="save-report-spend" className={labelClass}>
-                  Monthly LLM spend
-                </label>
-                <select
-                  id="save-report-spend"
-                  value={spendBand}
-                  onChange={(event) =>
-                    setSpendBand(event.target.value as MonthlyLlmSpendBand | "")
-                  }
-                  className={fieldClass}
-                >
-                  <option value="">Prefer not to say</option>
-                  {MONTHLY_LLM_SPEND_BANDS.map((band) => (
-                    <option key={band} value={band}>
-                      {MONTHLY_LLM_SPEND_BAND_LABELS[band]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </details>
-        </form>
-      )}
-    </section>
+      <details className="my-2 [&[open]>summary>svg]:rotate-180">
+        <summary className="inline-flex min-h-11 items-center gap-1.5 text-[15px] text-ink-soft hover:text-ink">
+          Add company details
+          <ChevronIcon />
+        </summary>
+        <div className="grid gap-4 pb-4 pt-1 sm:grid-cols-2">
+          <div>
+            <label htmlFor="save-report-company" className={fieldLabel}>
+              Company
+            </label>
+            <input
+              id="save-report-company"
+              type="text"
+              autoComplete="organization"
+              maxLength={120}
+              value={company}
+              onChange={(event) => setCompany(event.target.value)}
+              className={inputClass(false, "mt-1.5")}
+            />
+          </div>
+          <div>
+            <label htmlFor="save-report-role" className={fieldLabel}>
+              Role
+            </label>
+            <input
+              id="save-report-role"
+              type="text"
+              autoComplete="organization-title"
+              maxLength={100}
+              value={role}
+              onChange={(event) => setRole(event.target.value)}
+              className={inputClass(false, "mt-1.5")}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="save-report-spend" className={fieldLabel}>
+              Monthly LLM spend
+            </label>
+            <select
+              id="save-report-spend"
+              value={spendBand}
+              onChange={(event) =>
+                setSpendBand(event.target.value as MonthlyLlmSpendBand | "")
+              }
+              className={inputClass(false, "select mt-1.5")}
+            >
+              <option value="">Prefer not to say</option>
+              {MONTHLY_LLM_SPEND_BANDS.map((band) => (
+                <option key={band} value={band}>
+                  {MONTHLY_LLM_SPEND_BAND_LABELS[band]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </details>
+
+      <button
+        type="submit"
+        disabled={pending}
+        className={`${primaryButton} w-full`}
+      >
+        {pending ? "Sending" : "Email my report"}
+      </button>
+    </form>
   );
 }

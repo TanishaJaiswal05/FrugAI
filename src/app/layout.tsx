@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
+import { Hanken_Grotesk } from "next/font/google";
 import { readSiteUrl } from "@/lib/site";
 import "./globals.css";
+
+const hanken = Hanken_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-hanken",
+  display: "swap",
+});
 
 const siteUrl = readSiteUrl();
 const title = "FrugAI: find out how much your LLM bill can shrink";
@@ -30,7 +37,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={hanken.variable} data-scroll-behavior="smooth">
       <body>
         <a href="#main-content" className="skip-link">
           Skip to main content

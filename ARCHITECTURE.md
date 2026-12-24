@@ -305,12 +305,11 @@ applies). Both are recorded in `BUILD_LOG.md` assumptions.
 - `reserveSpend` returns `null` and **no LLM request is made**.
 - `/api/intake` responds `503` with
   `{ ok: false, fallback: "manual", paused: true, message: "AI intake is paused
-  for today to stay inside this free tool's budget. The manual form below
-  works the same way." }`.
-- The intake panel shows that message in an amber alert, changes the submit
-  button to "AI paused today" (disabled), offers "Go to the manual form", and
-  moves focus to the manual form. The visitor's typed text stays in the
-  textarea.
+  for today to stay inside this free tool's budget. Enter your numbers
+  here instead." }`.
+- The page switches from "Describe it" to "Enter numbers", shows that message
+  above the form and moves focus there. The visitor's typed text stays in the
+  "Describe it" tab, where the submit button reads "AI paused" (disabled).
 - The manual form, examples, results page and cost engine are unaffected:
   the app works fully with AI paused or unconfigured.
 - The counter resets at 00:00 UTC when the date-keyed spend key changes.
